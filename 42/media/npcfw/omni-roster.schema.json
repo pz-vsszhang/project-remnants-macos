@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Omni roster version 1",
+  "type": "object",
+  "required": ["version", "scenario", "map", "factions", "bases", "npcs"],
+  "properties": {
+    "version": {"const": 1},
+    "scenario": {"$ref": "#/$defs/id"},
+    "map": {"type": "string", "minLength": 1},
+    "seed": {"type": "integer"},
+    "factions": {
+      "type": "array", "minItems": 1, "maxItems": 256,
+      "items": {
+        "type": "object", "required": ["id", "name"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/name"},
+          "aggression": {"$ref": "#/$defs/unit"}, "risk": {"$ref": "#/$defs/unit"},
+          "relations": {"type": "object", "additionalProperties": {"enum": ["FRIENDLY", "NEUTRAL", "HOSTILE"]}},
+          "knownBases": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true}
+        }
+      }
+    },
+    "bases": {
+      "type": "array", "maxItems": 4096,
+      "items": {
+        "type": "object", "required": ["id", "name", "faction", "position", "bounds"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/name"}, "faction": {"$ref": "#/$defs/id"},
+          "position": {"$ref": "#/$defs/position"},
+          "bounds": {"type": "array", "items": {"type": "integer"}, "minItems": 4, "maxItems": 4},
+          "storage": {"type": "array", "items": {"$ref": "#/$defs/position"}}
+        }
+      }
+    },
+    "npcs": {
+      "type": "array", "maxItems": 10000,
+      "items": {
+        "type": "object", "required": ["id", "name", "faction", "home", "position"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/name"},
+          "faction": {"$ref": "#/$defs/id"}, "home": {"$ref": "#/$defs/id"},
+          "female": {"type": "boolean"}, "age": {"type": "integer", "minimum": 18, "maximum": 100},
+          "position": {"$ref": "#/$defs/position"}, "courage": {"$ref": "#/$defs/unit"},
+          "hair": {"type": "string"}, "beard": {"type": "string"},
+          "skills": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 10}},
+          "loadout": {
+            "type": "array", "maxItems": 128,
+            "items": {
+              "type": "object", "required": ["type"],
+              "properties": {
+                "type": {"type": "string", "minLength": 1},
+                "count": {"type": "integer", "minimum": 1, "maximum": 256},
+                "equip": {"enum": ["AUTO", "NONE", "WEAR", "PRIMARY", "SECONDARY"]}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,80}$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 160},
+    "unit": {"type": "number", "minimum": 0, "maximum": 1},
+    "position": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "prefixItems": [
+        {"type": "number", "minimum": -1000000, "maximum": 1000000},
+        {"type": "number", "minimum": -1000000, "maximum": 1000000},
+        {"type": "integer", "minimum": -32, "maximum": 31}
+      ]
+    }
+  }
+}

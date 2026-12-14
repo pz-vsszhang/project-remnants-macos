@@ -1,0 +1,72 @@
+VERSION = 1,
+
+option ProjectRemnants.EnableLLMActions = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_EnableLLMActions,
+}
+
+option ProjectRemnants.EnableLLMConversations = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_EnableLLMConversations,
+}
+
+option ProjectRemnants.EnableLLMRelationships = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_EnableLLMRelationships,
+}
+
+option ProjectRemnants.FatigueRate = {
+    type = double,
+    min = 0.0,
+    max = 2.0,
+    default = 1.0,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FatigueRate,
+}
+
+option ProjectRemnants.HungerRate = {
+    type = double,
+    min = 0.0,
+    max = 2.0,
+    default = 1.0,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_HungerRate,
+}
+
+option ProjectRemnants.ThirstRate = {
+    type = double,
+    min = 0.0,
+    max = 2.0,
+    default = 1.0,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_ThirstRate,
+}
+
+option ProjectRemnants.SleepThreshold = {
+    type = double,
+    min = 0.0,
+    max = 1.0,
+    default = 0.6,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_SleepThreshold,
+}
+
+option ProjectRemnants.AutoSelfCare = {
+    type = boolean,
+    default = true,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_AutoSelfCare,
+}
+
+option ProjectRemnants.DisableNPCBumping = {
+    type = boolean,
+    default = true,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_DisableNPCBumping,
+}

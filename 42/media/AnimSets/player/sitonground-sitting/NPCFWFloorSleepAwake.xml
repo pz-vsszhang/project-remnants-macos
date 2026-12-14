@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode x_extends="sit_loop.xml">
+	<m_Name>NPCFWFloorSleepAwake</m_Name>
+	<m_Priority>20</m_Priority>
+	<m_AnimName>Bob_SitGround_Idle</m_AnimName>
+	<m_Conditions x_name="npcfw-floor-sleep-awake">
+		<m_Name>NPCFWSleepAnim</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>Awake</m_Value>
+	</m_Conditions>
+</animNode>

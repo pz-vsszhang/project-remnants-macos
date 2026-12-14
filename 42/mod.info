@@ -1,0 +1,14 @@
+name=Project Remnants MacOS
+id=ProjectRemnantsMacOS
+loadModAfter=AutoDriveRoadGrid
+description=Early human NPC survivor party mod for Build 42. Recruit companions, switch control, share inventory, fight together, and test experimental NPC driving.
+poster=preview.png
+icon=ProjectRemnantsIcon.png
+url=
+incompatible=\traitsAsSkills,\BetterCarPhysics,\ImmersiveTents,\efficiencySkillMod2,\Advanced_Trajectorys_Realistic_Overhaul,\RiskyPartySystem,\BetterVehicleDynamics
+
+javaJarFile=../NPCFW.jar
+javaPkgName=npcfw.loader.zombiebuddy
+javaPreload=true
+ZBVersionMin=2.3.4
+ZBVersionMax=2.9.999

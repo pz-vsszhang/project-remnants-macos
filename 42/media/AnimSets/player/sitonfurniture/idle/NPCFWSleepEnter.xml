@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode x_extends="SitOnFurnitureIdle.xml">
+	<m_Name>NPCFWSleepEnter</m_Name>
+	<m_AnimName>Bob_AwakeToAsleep</m_AnimName>
+	<m_Looped>false</m_Looped>
+	<m_SpeedScale>1.0</m_SpeedScale>
+	<m_Conditions x_name="npcfw-sleep-enter">
+		<m_Name>NPCFWSleepAnim</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>AwakeToAsleep</m_Value>
+	</m_Conditions>
+	<m_Events x_name="npcfw-sleep-enter-finished">
+		<m_EventName>AsleepEvent</m_EventName>
+		<m_Time>End</m_Time>
+		<m_ParameterValue></m_ParameterValue>
+	</m_Events>
+</animNode>

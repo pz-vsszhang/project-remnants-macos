@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode x_extends="FirearmAuto.xml">
+    <m_Name>NPCFWFirearmBurst</m_Name>
+    <m_Priority>20</m_Priority>
+    <m_Conditions x_name="3d783c9f-e709-425a-b52e-66cf27cd6a49">
+        <m_Value>Burst</m_Value>
+    </m_Conditions>
+    <m_Conditions x_name="npcfw-automatic-burst">
+        <m_Name>NPCFWAutomaticBurst</m_Name>
+        <m_Type>BOOL</m_Type>
+        <m_Value>true</m_Value>
+    </m_Conditions>
+</animNode>

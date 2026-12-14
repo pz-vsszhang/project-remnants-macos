@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode x_extends="NPCFWGuardRifleBase.xml">
+	<m_Name>NPCFWGuardRifleLookRight02</m_Name>
+	<m_AnimName>PR_Guard_Rifle_lookRight_02</m_AnimName>
+	<m_SpeedScale>1.400</m_SpeedScale>
+	<m_Looped>false</m_Looped>
+	<m_Conditions x_name="npcfw-guard-rifle-look-right-02">
+		<m_Name>NPCFWGuardRifleAnim</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>look_right_02</m_Value>
+	</m_Conditions>
+</animNode>

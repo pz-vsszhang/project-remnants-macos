@@ -1,0 +1,17 @@
+{
+    "Sandbox_ProjectRemnants_NPCNeeds": "Project Remnants MacOS",
+    "Sandbox_ProjectRemnants_EnableLLMActions": "Enable LLM NPC Actions",
+    "Sandbox_ProjectRemnants_EnableLLMActions_tooltip": "Requires LLM Conversations. Typed requests can direct faction members to fetch, deliver, move, work, fight, or drive. Game code validates every action. Persistent changes and bulk transfers require a typed yes/no confirmation. Single-player/host only. Disabled by default.",
+    "Sandbox_ProjectRemnants_FatigueRate": "NPC Fatigue Rate",
+    "Sandbox_ProjectRemnants_FatigueRate_tooltip": "How quickly NPC fatigue increases. 0 disables fatigue gain, 0.5 is half speed, and 2 is double speed.",
+    "Sandbox_ProjectRemnants_HungerRate": "NPC Hunger Rate",
+    "Sandbox_ProjectRemnants_HungerRate_tooltip": "How quickly NPC hunger increases. 0 disables hunger gain, 0.5 is half speed, and 2 is double speed.",
+    "Sandbox_ProjectRemnants_ThirstRate": "NPC Thirst Rate",
+    "Sandbox_ProjectRemnants_ThirstRate_tooltip": "How quickly NPC thirst increases. 0 disables thirst gain, 0.5 is half speed, and 2 is double speed.",
+    "Sandbox_ProjectRemnants_SleepThreshold": "NPC Sleep Threshold",
+    "Sandbox_ProjectRemnants_SleepThreshold_tooltip": "Fatigue level from 0 to 1 where NPCs automatically go to sleep.",
+    "Sandbox_ProjectRemnants_AutoSelfCare": "NPC Auto Self-Care",
+    "Sandbox_ProjectRemnants_AutoSelfCare_tooltip": "Allows NPCs to automatically eat, drink, and sleep. Emergency bandaging remains enabled.",
+    "Sandbox_ProjectRemnants_DisableNPCBumping": "Disable NPC Bumping",
+    "Sandbox_ProjectRemnants_DisableNPCBumping_tooltip": "Disables the vanilla bump animation between NPCs and other human characters while preserving normal collision. Zombie collisions are unchanged."
+}

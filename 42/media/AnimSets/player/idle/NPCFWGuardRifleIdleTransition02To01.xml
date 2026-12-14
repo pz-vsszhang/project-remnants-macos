@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode x_extends="NPCFWGuardRifleBase.xml">
+	<m_Name>NPCFWGuardRifleIdleTransition02To01</m_Name>
+	<m_AnimName>Bob_IdleRifle</m_AnimName>
+	<m_BlendTime>0.60</m_BlendTime>
+	<m_BlendOutTime>0.35</m_BlendOutTime>
+	<m_SpeedScale>0.800</m_SpeedScale>
+	<m_Looped>true</m_Looped>
+	<m_Conditions x_name="npcfw-guard-rifle-idle-transition-02-01">
+		<m_Name>NPCFWGuardRifleAnim</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>idle_trans_02_to_01</m_Value>
+	</m_Conditions>
+</animNode>

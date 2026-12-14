@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode x_extends="SitOnFurnitureIdle.xml">
+	<m_Name>NPCFWSleepAwake</m_Name>
+	<m_AnimName>Bob_Awake</m_AnimName>
+	<m_Conditions x_name="npcfw-sleep-awake">
+		<m_Name>NPCFWSleepAnim</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>Awake</m_Value>
+	</m_Conditions>
+</animNode>

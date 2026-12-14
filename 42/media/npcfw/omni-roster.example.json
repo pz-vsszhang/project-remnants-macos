@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "scenario": "omni-example",
+  "map": "Muldraugh, KY",
+  "seed": 48271,
+  "factions": [
+    {
+      "id": "ROADWATCH",
+      "name": "Roadwatch",
+      "aggression": 0.15,
+      "risk": 0.35,
+      "relations": {"PLAYER": "NEUTRAL"},
+      "knownBases": ["roadwatch-outpost"]
+    }
+  ],
+  "bases": [
+    {
+      "id": "roadwatch-outpost",
+      "name": "Roadwatch Outpost",
+      "faction": "ROADWATCH",
+      "position": [10644.5, 9607.5, 0],
+      "bounds": [10640, 9600, 10655, 9615],
+      "storage": []
+    }
+  ],
+  "npcs": [
+    {
+      "id": "scout-01",
+      "name": "Morgan",
+      "female": true,
+      "age": 29,
+      "faction": "ROADWATCH",
+      "home": "roadwatch-outpost",
+      "position": [10644.5, 9607.5, 0],
+      "courage": 0.65,
+      "skills": {"Aiming": 2, "Axe": 3},
+      "loadout": [
+        {"type": "Base.Tshirt_ArmyGreen", "equip": "WEAR"},
+        {"type": "Base.Trousers_Denim", "equip": "WEAR"},
+        {"type": "Base.Hammer", "equip": "PRIMARY"},
+        {"type": "Base.WaterBottle", "count": 2}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animNode x_extends="NPCFWGuardRifleBase.xml">
+	<m_Name>NPCFWGuardRifleIdle02</m_Name>
+	<m_AnimName>PR_Guard_Rifle_Idle_02</m_AnimName>
+	<m_Looped>true</m_Looped>
+	<m_Conditions x_name="npcfw-guard-rifle-idle-02">
+		<m_Name>NPCFWGuardRifleAnim</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>idle_02</m_Value>
+	</m_Conditions>
+</animNode>

@@ -1,0 +1,17 @@
+{
+    "Sandbox_ProjectRemnants_NPCNeeds": "Project Remnants MacOS",
+    "Sandbox_ProjectRemnants_EnableLLMActions": "启用大语言模型 NPC 指令",
+    "Sandbox_ProjectRemnants_EnableLLMActions_tooltip": "需要开启大语言模型对话。可用文字指挥阵营成员拿取、交付、移动、工作、战斗或驾驶。游戏会校验每个行动。持久性变更和批量转移需要输入是或否确认。仅限单人或主机，默认关闭。",
+    "Sandbox_ProjectRemnants_FatigueRate": "NPC 疲劳增长速度",
+    "Sandbox_ProjectRemnants_FatigueRate_tooltip": "控制 NPC 积累疲劳的速度。0 为不增长，0.5 为半速，2 为双倍速度。",
+    "Sandbox_ProjectRemnants_HungerRate": "NPC 饥饿增长速度",
+    "Sandbox_ProjectRemnants_HungerRate_tooltip": "控制 NPC 积累饥饿的速度。0 为不增长，0.5 为半速，2 为双倍速度。",
+    "Sandbox_ProjectRemnants_ThirstRate": "NPC 口渴增长速度",
+    "Sandbox_ProjectRemnants_ThirstRate_tooltip": "控制 NPC 积累口渴的速度。0 为不增长，0.5 为半速，2 为双倍速度。",
+    "Sandbox_ProjectRemnants_SleepThreshold": "NPC 自动入睡阈值",
+    "Sandbox_ProjectRemnants_SleepThreshold_tooltip": "NPC 自动去睡觉的疲劳阈值，取值范围为 0 到 1。",
+    "Sandbox_ProjectRemnants_AutoSelfCare": "NPC 自动照料",
+    "Sandbox_ProjectRemnants_AutoSelfCare_tooltip": "允许 NPC 自动进食、喝水和睡觉。紧急包扎仍然启用。",
+    "Sandbox_ProjectRemnants_DisableNPCBumping": "禁用 NPC 碰撞踉跄动画",
+    "Sandbox_ProjectRemnants_DisableNPCBumping_tooltip": "关闭 NPC 与其他人类角色相撞时的原版动画，保留正常碰撞。僵尸碰撞不受影响。"
+}

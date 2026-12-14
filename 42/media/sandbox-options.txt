@@ -1,0 +1,288 @@
+VERSION = 1,
+
+option ProjectRemnants.UnlimitedPartyMembers = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_UnlimitedPartyMembers,
+}
+
+option ProjectRemnants.ShowNPCCrosshair = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_ShowNPCCrosshair,
+}
+
+option ProjectRemnants.BypassBodyPartHealth = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_BypassBodyPartHealth,
+}
+
+option ProjectRemnants.FirearmDamageHand_L = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageHand_L,
+}
+
+option ProjectRemnants.FirearmDamageHand_R = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageHand_R,
+}
+
+option ProjectRemnants.FirearmDamageForeArm_L = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageForeArm_L,
+}
+
+option ProjectRemnants.FirearmDamageForeArm_R = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageForeArm_R,
+}
+
+option ProjectRemnants.FirearmDamageUpperArm_L = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageUpperArm_L,
+}
+
+option ProjectRemnants.FirearmDamageUpperArm_R = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageUpperArm_R,
+}
+
+option ProjectRemnants.FirearmDamageTorso_Upper = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageTorso_Upper,
+}
+
+option ProjectRemnants.FirearmDamageTorso_Lower = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageTorso_Lower,
+}
+
+option ProjectRemnants.FirearmDamageHead = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 200,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageHead,
+}
+
+option ProjectRemnants.FirearmDamageNeck = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageNeck,
+}
+
+option ProjectRemnants.FirearmDamageGroin = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageGroin,
+}
+
+option ProjectRemnants.FirearmDamageUpperLeg_L = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageUpperLeg_L,
+}
+
+option ProjectRemnants.FirearmDamageUpperLeg_R = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageUpperLeg_R,
+}
+
+option ProjectRemnants.FirearmDamageLowerLeg_L = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageLowerLeg_L,
+}
+
+option ProjectRemnants.FirearmDamageLowerLeg_R = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageLowerLeg_R,
+}
+
+option ProjectRemnants.FirearmDamageFoot_L = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageFoot_L,
+}
+
+option ProjectRemnants.FirearmDamageFoot_R = {
+    type = integer,
+    min = 0,
+    max = 1000,
+    default = 100,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FirearmDamageFoot_R,
+}
+
+
+option ProjectRemnants.RandomFirearmWounds = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_RandomFirearmWounds,
+}
+
+option ProjectRemnants.NPCHitChanceBonus = {
+    type = integer,
+    min = 0,
+    max = 100,
+    default = 15,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_NPCHitChanceBonus,
+}
+
+option ProjectRemnants.EnableLLMActions = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_EnableLLMActions,
+}
+
+option ProjectRemnants.EnableLLMConversations = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_EnableLLMConversations,
+}
+
+option ProjectRemnants.EnableLLMRelationships = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_EnableLLMRelationships,
+}
+
+option ProjectRemnants.FatigueRate = {
+    type = double,
+    min = 0.0,
+    max = 2.0,
+    default = 1.0,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_FatigueRate,
+}
+
+option ProjectRemnants.HungerRate = {
+    type = double,
+    min = 0.0,
+    max = 2.0,
+    default = 1.0,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_HungerRate,
+}
+
+option ProjectRemnants.ThirstRate = {
+    type = double,
+    min = 0.0,
+    max = 2.0,
+    default = 1.0,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_ThirstRate,
+}
+
+option ProjectRemnants.SleepThreshold = {
+    type = double,
+    min = 0.0,
+    max = 1.0,
+    default = 0.6,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_SleepThreshold,
+}
+
+option ProjectRemnants.AutoSelfCare = {
+    type = boolean,
+    default = true,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_AutoSelfCare,
+}
+
+option ProjectRemnants.NormalFollowDistance = {
+    type = double,
+    min = 1.5,
+    max = 6.0,
+    default = 3.0,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_NormalFollowDistance,
+}
+
+option ProjectRemnants.DisableNPCBumping = {
+    type = boolean,
+    default = true,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_DisableNPCBumping,
+}
+
+option ProjectRemnants.SafehouseAlertRadius = {
+    type = double,
+    min = 0.0,
+    max = 50.0,
+    default = 18.0,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_SafehouseAlertRadius,
+}
+
+option ProjectRemnants.OmniEnabled = {
+    type = boolean,
+    default = false,
+    page = ProjectRemnants_NPCNeeds,
+    translation = ProjectRemnants_OmniEnabled,
+}
