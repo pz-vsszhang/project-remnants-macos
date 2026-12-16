@@ -18,28 +18,34 @@ are outside the tested scope.
 **MacOS v0.3.2** targets Build 42.23.0. Use the v0.3.1 tag for 42.22.2.
 The new Java agent adapts player enumeration, Lua script origins, remote
 chunk loading and the CombatManager hook. See the [v0.3.2 compatibility
-notes](patches/README.md) for details. Back up saves before game version conversion.
+notes](archive/patches/README.md) for details. Back up saves before game version conversion.
 
 ## Development workflow
 
 **[Java source](java/src/npcfw) is the source of truth for NPCFW changes.**
-Keep the root `NPCFW.jar` as the frozen MacOS v0.3.2 reference for Build 42.23.0.
-It already includes our compatibility fixes. The Steam instructions below
-install that reference agent. They do not pick up local builds.
+The mod loads the source-built release at the repository root.
 
-1. Edit the framework in `java/src/npcfw/` and any corresponding Lua calls in
-   `42/media/lua/`. Keep the root JAR unchanged.
-2. From the repository root, run `./java/build.sh --compare`. This compiles
-   from source, checks compatibility and compares 17 game class transformations.
-   The candidate is `java/build/NPCFW.jar`.
+| Path | Role |
+| --- | --- |
+| `NPCFW.jar` | Source-built release included in the Steam installation below |
+| `java/build/NPCFW.jar` | Local candidate for isolated testing |
+| `baseline/NPCFW.jar` | Frozen MacOS v0.3.2 agent for comparison only |
+| `java/tools/` | Build checks, including Scan and VerifyHook |
+| `archive/patches/` | Historical binary patch and test records |
+
+1. Edit `java/src/npcfw/` and the corresponding Lua code in `42/media/lua/`
+   or `media/lua/`.
+2. Run `./java/build.sh --compare` from the repository root. This checks the
+   candidate against the frozen baseline, including 17 class transformations.
 3. Follow the [isolated test procedure](java/README.md#isolated-game-test).
-   Use a disposable save, verify the changed behavior and reload the save.
-4. Stage the tested JAR with its matching Lua files in a separate mod folder.
-   Record the JAR checksum and test results before any deployment.
+   Verify the change and save reload. Record the tested candidate SHA-256.
+4. Run `./java/build.sh --release` to rebuild, repeat the checks and update
+   the root JAR. Confirm the hash matches the tested candidate before
+   installing it with the matching Lua files. This command only updates the
+   local checkout.
 
-See the [Java development guide](java/README.md) for setup, intentional hook
-changes and troubleshooting. The legacy `patches/build.sh` ignores Java edits
-and overwrites the reference by default.
+See the [Java development guide](java/README.md) for setup and intentional
+hook changes.
 
 ## Install and launch with Steam
 
@@ -54,7 +60,7 @@ mkdir -p "$HOME/Zomboid/mods"
 if [ -e "$dest" ]; then
     echo "Existing installation found at $dest. No files copied."
 else
-    mkdir "$dest" && rsync -a --exclude='.git' --exclude='patches' --exclude='java' --exclude='README.md' ./ "$dest/"
+    mkdir "$dest" && rsync -a NPCFW.jar 42 common media mod.info ProjectRemnantsIcon.png icon.png preview.png "$dest/"
 fi
 ```
 
@@ -88,6 +94,7 @@ Keep unrelated game arguments after `--`.
 
 This unofficial adaptation is based on [Project Remnants by Datpat on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3738362476)
 (Workshop ID `3738362476`, original mod ID `ProjectRemnants`). The Workshop
-baseline was **v0.3.0**. MacOS v0.3.2 patches **NPCFW.jar v0.3.1** from
-the separate patch archive. Credit for the original mod, framework, and assets
+baseline was **v0.3.0**. The frozen MacOS v0.3.2 reference was made by
+patching **NPCFW.jar v0.3.1** from the separate patch archive. The bundled
+agent is compiled from the reconstructed Java sources. Credit for the original mod, framework, and assets
 belongs to Datpat and the Project Remnants contributors.

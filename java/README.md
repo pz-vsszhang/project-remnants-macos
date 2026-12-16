@@ -28,22 +28,23 @@ curl -fLsS https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.42.0/ecj-3
 
 The build checks the compiler SHA-256 before execution. PZ_JAVA_DIR can point
 to the Steam application's Contents/Java directory. JAVA overrides the runtime.
-BASE_JAR selects an absolute path for comparison, defaulting to the root
-NPCFW.jar. Only projectzomboid.jar and the Java runtime are required on the
+The default reference is `baseline/NPCFW.jar` at the repository root.
+Each build verifies its SHA-256. For a diagnostic comparison only, set
+`BASE_JAR` to another absolute path. Unset it for release builds. Only projectzomboid.jar and the Java runtime are required on the
 framework compilation classpath. The comparison baseline supplies no classes
 to the compilation.
 
 ## Edit and build
 
-Keep the root `NPCFW.jar` unchanged. It is the MacOS v0.3.2 reference built
+Keep `baseline/NPCFW.jar` unchanged. It is the MacOS v0.3.2 reference built
 from the upstream v0.3.1 agent. Verify its identity before comparing builds.
 
 ```sh
-echo "c8cd5c140b586af0d9e4066de856535f7eae446458885bee245ed65bdb5c3567  NPCFW.jar" | shasum -a 256 -c -
+echo "c8cd5c140b586af0d9e4066de856535f7eae446458885bee245ed65bdb5c3567  baseline/NPCFW.jar" | shasum -a 256 -c -
 ```
 
 If this fails, identify the local JAR before proceeding. The v0.3.1 Git tag
-contains an earlier agent. The [legacy patch](../patches/README.md) can
+contains an earlier agent. The [legacy patch](../archive/patches/README.md) can
 reproduce the reference in a separate location.
 
 For example, trace a sleep order from [the context menu](../42/media/lua/client/NPCFW_ContextMenu.lua)
@@ -66,7 +67,9 @@ are unchanged. These checks cannot prove identical gameplay.
 If a transformer intentionally changes, inspect the difference and document
 the expected behavior. Use `./java/build.sh` for the standard checks without
 the byte comparison and test the affected hook in game. Add targeted checks
-for the new behavior. Treat unexplained differences as failures.
+for the new behavior. Treat unexplained differences as failures. Update the
+comparison expectations for reviewed changes before running a release build.
+Never modify the frozen JAR to make the comparison pass.
 
 Only use `java/build/NPCFW.jar` after a successful build. A failed run can
 leave a previous candidate there. Record the printed SHA-256. The build
@@ -115,18 +118,30 @@ a private Java home directory for user data and a separate game cache.
    recurring render errors. Record game build, agent hash, scenario, expected
    and observed behavior, and the first relevant stack trace.
 
-For a control run, repeat the block with `agent=NPCFW.jar` and the same Lua
+For a control run, repeat the block with `agent=baseline/NPCFW.jar` and the same Lua
 files. Use equivalent starting conditions in a fresh profile. Never use
 `~/Zomboid/Saves` or `~/Zomboid/mods` for regression tests.
 
 ## Packaging and rollback
 
-Keep the staged `Zomboid/mods/ProjectRemnantsMacOS` folder from the successful
-candidate run as the deployment copy. Verify its JAR hash against the tested
-build. Exclude the profile, logs, saves and any test probes. Keep the previous
-working mod folder outside the live mods directory so the entire matching
-Java and Lua version can be restored with the game closed. Deployment is a
-separate decision. Never copy the candidate over the repository reference.
+After the isolated test, record the candidate hash and run the release build
+from the repository root.
+
+```sh
+./java/build.sh --release &&
+    cmp java/build/NPCFW.jar NPCFW.jar &&
+    shasum -a 256 NPCFW.jar baseline/NPCFW.jar
+```
+
+This recompiles the sources and runs all `--compare` checks before replacing
+the root `NPCFW.jar`. Both output JARs must match the tested hash. If it
+changed, repeat the isolated test before deployment. The command does not
+install the mod, tag a commit or publish a release.
+
+Use the [installation instructions](../README.md#install-and-launch-with-steam)
+to copy only runtime files. Keep the previous working mod folder outside the
+live mods directory so you can restore its matching Java and Lua files with
+the game closed. Reserve `baseline/NPCFW.jar` for comparisons.
 
 ## Initial verification record
 
@@ -136,5 +151,5 @@ loaded 974 classes. ECJ implements eight of the reference's 982 classes
 as enum switch helpers in a different form. All 17 transformations matched.
 Three isolated shared-sleep runs reached wake-up. Two logged rendering
 exceptions. The freeze was not reproduced and remains unresolved.
-These observations apply only to this build. The [historical sleep checks](../patches/README.md)
+These observations apply only to this build. The [historical sleep checks](../archive/patches/README.md)
 cover the frozen reference separately.
