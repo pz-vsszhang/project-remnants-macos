@@ -2,6 +2,17 @@
 set -eu
 cd "$(dirname "$0")"
 root=$PWD
+case "$#:${1:-}" in
+    0:|1:--compare|1:--release) ;;
+    *) echo "Usage: $0 [--compare|--release]" >&2; exit 2 ;;
+esac
+reference="$root/../baseline/NPCFW.jar"
+base="${BASE_JAR:-$reference}"
+if [ "${1:-}" = --release ] && [ "$base" != "$reference" ]; then
+    echo "Unset BASE_JAR to release against the frozen reference" >&2
+    exit 2
+fi
+echo "c8cd5c140b586af0d9e4066de856535f7eae446458885bee245ed65bdb5c3567  $reference" | shasum -a 256 -c -
 game="${PZ_JAVA_DIR:-$HOME/Library/Application Support/Steam/steamapps/common/ProjectZomboid/Project Zomboid.app/Contents/Java}"
 java="${JAVA:-$game/../PlugIns/jre-aarch64/Contents/Home/bin/java}"
 pz="$game/projectzomboid.jar"
@@ -19,13 +30,21 @@ compile() {
 # Compile all framework and ASM sources from scratch, with only the game as a dependency.
 compile -11 -classpath "$pz" -d "$work/classes" src
 python3 tools/package.py "$work/classes" "$candidate"
-compile -21 -classpath "$candidate:$pz" -d "$work/check" tools/*.java ../patches/Scan.java ../patches/VerifyHook.java
+compile -21 -classpath "$candidate:$pz" -d "$work/check" tools/*.java
 "$java" -cp "$work/check" Scan "$candidate" "$pz"
 "$java" -cp "$work/check:$candidate:$pz" VerifyHook "$pz"
-base="${BASE_JAR:-$root/../NPCFW.jar}"
 "$java" -Xverify:all -cp "$work/check:$candidate:$pz" Check "$base" "$candidate"
-if [ "${1:-}" = "--compare" ]; then
+if [ "$#" -gt 0 ]; then
     (cd "$work" && "$java" -cp "$work/check:$pz" Compare "$base" "$candidate" "$pz")
+fi
+# Publish only after all checks pass. Stage the copy before replacing the root JAR.
+if [ "${1:-}" = --release ]; then
+    cp "$candidate" "$work/release.jar"
+    mv "$work/release.jar" ../NPCFW.jar
 fi
 mv "$candidate" build/NPCFW.jar
 shasum -a 256 build/NPCFW.jar
+if [ "${1:-}" = --release ]; then
+    cmp build/NPCFW.jar ../NPCFW.jar
+    shasum -a 256 ../NPCFW.jar
+fi

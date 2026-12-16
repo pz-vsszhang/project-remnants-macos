@@ -1,16 +1,17 @@
 # MacOS v0.3.2 compatibility patch
 
 This directory documents how the frozen v0.3.2 reference was made. For current
-development use the [Java source build](../java/README.md). The legacy script
-ignores `java/src` and overwrites the root reference if `OUTPUT` is unset.
+development use the [Java source build](../../java/README.md). The legacy script
+uses the historical v0.3.1 JAR and the shared checks in `java/tools/`.
+It requires a new output file and refuses to replace existing files.
 
 To reproduce the historical patch separately, run this from the repository
 root with the v0.3.1 tag and JDK 25.
 
 ```sh
 out=$(mktemp -d /private/tmp/remnants-patch.XXXXXX) &&
-    OUTPUT="$out/NPCFW.jar" sh patches/build.sh &&
-    shasum -a 256 NPCFW.jar "$out/NPCFW.jar"
+    OUTPUT="$out/NPCFW.jar" sh archive/patches/build.sh &&
+    shasum -a 256 baseline/NPCFW.jar "$out/NPCFW.jar"
 ```
 
 Alternatively set `ECJ_JAR` to an absolute path to Eclipse Compiler 3.42.0
@@ -20,8 +21,8 @@ ASM from the baseline agent and the installed game JAR. No downloads are made.
 - `PZ_JAVA_DIR` overrides the Steam app's Contents/Java directory.
 - `BASE_JAR` supplies a local v0.3.1 agent instead of reading the Git tag.
   Patch.java pins its SHA-256 and checks the expected changes.
-- `OUTPUT` selects the output file. The default replaces the repository's
-  NPCFW.jar only after both checks pass. The script never starts the game.
+- `OUTPUT` selects the output file. Use a new path in a temporary
+  directory outside the repository. The script never starts the game.
 
 ## Scope
 
