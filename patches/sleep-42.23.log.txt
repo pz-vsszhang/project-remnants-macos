@@ -1,0 +1,44 @@
+[NPCFW] CombatManager.checkPVP patched.
+LOG  : General      f:0> version=42.23.0 bda9fe80f6 agents=1 demo=false
+LOG  : Lua          f:0> [SLEEP323] manual loading FinalManual
+LOG  : Lua          f:0> [SLEEP323] manual start
+LOG  : Lua          f:79> [SLEEP323] manual npc=60ae1af3-f045-494e-9440-e5ffc1042357 Elisha Branham ACTIVE_PARTY asleep=false
+LOG  : General      f:79> [NPCFW] Assigned bed bed:8038:11555:0 slot 1 to 60ae1af3-f045-494e-9440-e5ffc1042357
+LOG  : Lua          f:79> [SLEEP323] manual confirmed bed=bed:8038:11555:0 assignment=BASE_RESIDENT
+LOG  : Lua          f:144> [SLEEP323] manual canOrder=true
+LOG  : General      f:144> [NPCFW] Leisure ended for sleep npc=60ae1af3-f045-494e-9440-e5ffc1042357 activity=REST
+LOG  : General      f:144> [NPCFW] Manual sleep requested npc=60ae1af3-f045-494e-9440-e5ffc1042357 spot=bed:8038:11555:0#0
+LOG  : Lua          f:144> [SLEEP323] manual order accepted
+LOG  : Lua          f:179> [SLEEP323] manual tick=180 pos=8038.638671875,11561.599609375 asleep=false
+LOG  : Lua          f:359> [SLEEP323] manual tick=360 pos=8037.896484375,11556.490234375 asleep=false
+LOG  : Lua          f:539> [SLEEP323] manual tick=540 pos=8038.314453125,11556.5048828125 asleep=false
+LOG  : General      f:574> [NPCFW] Manual sleep started npc=60ae1af3-f045-494e-9440-e5ffc1042357 wakeHour=17.789423 spot=bed:8038:11555:0#0
+LOG  : Lua          f:574> [SLEEP323] manual tick=575 pos=8038.314453125,11556.5048828125 asleep=true
+LOG  : Lua          f:574> [SLEEP323] manual exit next=reload
+LOG  : General      f:574> [NPCFW] Saved 1 NPCs.
+LOG  : Lua          f:0> [SLEEP323] reload loading FinalManual
+LOG  : General      f:0> [NPCFW] Deferred sleep resume until furniture escape npc=60ae1af3-f045-494e-9440-e5ffc1042357 kind=BED
+LOG  : Lua          f:0> [SLEEP323] reload start
+LOG  : General      f:7> [NPCFW] Resuming sleep after furniture escape npc=60ae1af3-f045-494e-9440-e5ffc1042357 kind=BED spot=bed:8038:11555:0#0
+LOG  : Lua          f:79> [SLEEP323] reload npc=60ae1af3-f045-494e-9440-e5ffc1042357 Elisha Branham BASE_RESIDENT asleep=false
+LOG  : Lua          f:79> [SLEEP323] reload confirmed bed=bed:8038:11555:0 assignment=BASE_RESIDENT
+LOG  : Lua          f:179> [SLEEP323] reload tick=180 pos=8038.3173828125,11556.5029296875 asleep=false
+LOG  : General      f:188> [NPCFW] Manual sleep started npc=60ae1af3-f045-494e-9440-e5ffc1042357 wakeHour=17.789423 spot=bed:8038:11555:0#0
+LOG  : Lua          f:188> [SLEEP323] reload tick=189 pos=8038.3173828125,11556.5029296875 asleep=true
+LOG  : Lua          f:188> [SLEEP323] reload exit next=auto
+LOG  : General      f:188> [NPCFW] Saved 1 NPCs.
+LOG  : Lua          f:0> [SLEEP323] auto loading FinalAuto
+LOG  : Lua          f:0> [SLEEP323] auto start
+LOG  : Lua          f:79> [SLEEP323] auto npc=60ae1af3-f045-494e-9440-e5ffc1042357 Elisha Branham ACTIVE_PARTY asleep=false
+LOG  : Lua          f:79> [SLEEP323] auto confirmed bed=bed:8038:11555:0 assignment=BASE_RESIDENT
+LOG  : Lua          f:144> [SLEEP323] auto canOrder=true
+LOG  : Lua          f:144> [SLEEP323] auto fatigue=0.9900000095367432
+LOG  : General      f:145> [NPCFW] Leisure ended for sleep npc=60ae1af3-f045-494e-9440-e5ffc1042357 activity=WATCH_TV
+LOG  : General      f:145> [NPCFW] Automatic sleep requested npc=60ae1af3-f045-494e-9440-e5ffc1042357 fatigue=0.9900028 hour=9.752937 spot=bed:8038:11555:0#0
+LOG  : Lua          f:179> [SLEEP323] auto tick=180 pos=8039.06787109375,11563.7236328125 asleep=false
+LOG  : Lua          f:359> [SLEEP323] auto tick=360 pos=8038.5693359375,11560.0859375 asleep=false
+LOG  : Lua          f:539> [SLEEP323] auto tick=540 pos=8037.97119140625,11556.5029296875 asleep=false
+LOG  : General      f:716> [NPCFW] Automatic sleep started npc=60ae1af3-f045-494e-9440-e5ffc1042357 wakeHour=17.79905 spot=bed:8038:11555:0#0
+LOG  : Lua          f:716> [SLEEP323] auto tick=717 pos=8038.314453125,11556.5048828125 asleep=true
+LOG  : Lua          f:716> [SLEEP323] auto exit next=done
+LOG  : General      f:716> [NPCFW] Saved 1 NPCs.
