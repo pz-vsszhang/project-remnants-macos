@@ -5013,6 +5013,12 @@ function NPCFW_FactionManagementUI:drawMembersTab(x, y)
             labelX),
             labelX, panelY + memberJobY(158),
             0.66, 0.72, 0.68, 1, UIFont.Small)
+    elseif effectiveJob == "HAULER" then
+        local hint = selected.haulerLootGround == true
+            and getText("IGUI_NPCFW_FactionManagementUI_HaulerWillPickUpLooseItems")
+            or getText("IGUI_NPCFW_FactionManagementUI_HaulerWillLeaveLooseItemsAlone")
+        self:drawText(fitDetail(hint, labelX), labelX, panelY + memberJobY(0),
+            0.78, 0.82, 0.84, 1, UIFont.Small)
     elseif effectiveJob == "GUARD" then
         local rows = guardJobRows()
         local config = self.guardConfigNpcId == selected.npcId and self.guardConfig or nil
