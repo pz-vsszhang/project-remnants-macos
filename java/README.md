@@ -9,7 +9,7 @@ workspace private and consult upstream permissions before sharing it.
 
 | Path | Purpose |
 | --- | --- |
-| src/npcfw | 286 framework source files including the agent and transformers |
+| src/npcfw | 287 framework source files including the agent and transformers |
 | src/org/objectweb/asm | 35 bundled ASM source files, including restored synthetic helpers |
 | src/META-INF/MANIFEST.MF | Agent entry point and versions |
 | tools | Class loading, interface checks, transformer comparisons and JAR packaging |
@@ -74,6 +74,30 @@ Never modify the frozen JAR to make the comparison pass.
 Only use `java/build/NPCFW.jar` after a successful build. A failed run can
 leave a previous candidate there. Record the printed SHA-256. The build
 leaves the reference and installed mod untouched.
+
+## NPC save compatibility
+
+Run `./java/tests/save.sh` after a successful build. It creates disposable
+profiles and uses the frozen agent in a separate JVM to write a v27 fixture.
+It checks migration, independent inventory versions, corrupt inputs, backups,
+failed writes, large inventory buffers and rejected Omni imports.
+
+NPC record format 28 stores an inventory world version separately from the
+character world version. Previous records initially use the character version
+for both. Only the rewritten inventory advances during a remote inventory update.
+A full character snapshot refreshes both versions.
+
+Standalone `NPCFW_Data.bin` files now carry a CRC32. Successful migration
+preserves the previous file as `NPCFW_Data.bin.pre-v28`. Later successful
+saves rotate the previous data file to `NPCFW_Data.bin.bak`. Omni uses its
+own checkpoint and recovery files. These files are not complete world backups.
+Back up the entire world before upgrading. Never load a migrated world with an
+older agent. Restore the complete matching backup to roll back.
+
+If the log reports `NPC persistence blocked until clean reload`, stop playing
+that world and inspect a copy. NPC changes cannot persist in that session.
+The base game may still save player and world changes. The mod does not
+automatically restore a backup or reconstruct a previously damaged record.
 
 ## Isolated game test
 

@@ -18,7 +18,10 @@ are outside the tested scope.
 **MacOS v0.3.2** targets Build 42.23.0. Use the v0.3.1 tag for 42.22.2.
 The new Java agent adapts player enumeration, Lua script origins, remote
 chunk loading and the CombatManager hook. See the [v0.3.2 compatibility
-notes](archive/patches/README.md) for details. Back up saves before game version conversion.
+notes](archive/patches/README.md) for details. **Back up the entire world before upgrading.** The first
+successful NPC save upgrades the records to format 28. Older agents cannot
+safely read the upgraded world. See [NPC save compatibility](java/README.md#npc-save-compatibility)
+for backup names, blocked saves and rollback.
 
 ## Development workflow
 
