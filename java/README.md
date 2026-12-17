@@ -1,7 +1,7 @@
 # NPCFW Java source workspace
 
 Develop NPCFW in `java/src/`. Run all commands from the repository root.
-This private reconstruction targets the MacOS v0.3.2 agent and Project Zomboid
+This private reconstruction targets the MacOS v0.3.3 agent and Project Zomboid
 42.23.0 on Apple Silicon. It incorporates the existing macOS fixes. It is
 derived from bytecode using Vineflower 1.11.2 and manual repairs. Original
 comments, local names, formatting and some generic types were lost. Keep this
@@ -9,7 +9,7 @@ workspace private and consult upstream permissions before sharing it.
 
 | Path | Purpose |
 | --- | --- |
-| src/npcfw | 287 framework source files including the agent and transformers |
+| src/npcfw | 288 framework source files including the agent and transformers |
 | src/org/objectweb/asm | 35 bundled ASM source files, including restored synthetic helpers |
 | src/META-INF/MANIFEST.MF | Agent entry point and versions |
 | tools | Class loading, interface checks, transformer comparisons and JAR packaging |

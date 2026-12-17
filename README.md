@@ -15,8 +15,17 @@ that restores the faction window when it becomes detached from the game UI.
 Other M-series Macs have not been benchmarked. Multiplayer and dedicated servers
 are outside the tested scope.
 
-**MacOS v0.3.2** targets Build 42.23.0. Use the v0.3.1 tag for 42.22.2.
-The new Java agent adapts player enumeration, Lua script origins, remote
+**MacOS v0.3.3** targets Build 42.23.0. Use the v0.3.1 tag for 42.22.2.
+
+Building loot orders fill the equipped backpack first, then other worn
+containers, hand-held bags and finally the main inventory. Each item goes
+to the first suitable destination. A smaller find can still fill a gap.
+NPCs account for each bag's weight reduction and may enter the first heavy
+load level. They skip items that would bring their load to 125% or more
+of their current normal carrying limit. This also applies to specific
+building searches. The save format remains 28.
+
+The v0.3.2 Java agent adapted player enumeration, Lua script origins, remote
 chunk loading and the CombatManager hook. See the [v0.3.2 compatibility
 notes](archive/patches/README.md) for details. **Back up the entire world before upgrading.** The first
 successful NPC save upgrades the records to format 28. Older agents cannot
