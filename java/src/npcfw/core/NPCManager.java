@@ -1,10 +1,7 @@
 package npcfw.core;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.io.IOException;
 import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
@@ -91,8 +88,16 @@ public class NPCManager {
    private boolean poolInitialized = false;
    private long nextVehicleSeatRestoreMs;
    private static final String SAVE_FILE = "NPCFW_Data.bin";
-   private static final int SAVE_MAGIC = 1313882950;
-   private static final int SAVE_VERSION = 27;
+   private volatile boolean saveBlocked;
+
+   public boolean isSaveBlocked() {
+      return saveBlocked;
+   }
+
+   private void blockSave(String reason) {
+      saveBlocked = true;
+      DebugLog.log("[NPCFW] NPC persistence blocked until clean reload: " + reason);
+   }
 
    public static NPCManager getInstance() {
       return INSTANCE;
@@ -118,6 +123,7 @@ public class NPCManager {
    }
 
    public void resetForNewGame() {
+      saveBlocked = false;
       CombatObservations.clear();
       OmniRuntime.reset();
       DebugLog.log("[NPCFW] Resetting framework state for new game session");
@@ -927,6 +933,7 @@ public class NPCManager {
          }
       }
 
+      if (saveBlocked) throw new IllegalStateException("Unsafe NPC checkpoint");
       this.updateAllSurvivalTimes();
       TreeMap var4 = new TreeMap<>(this.archivedNPCs);
       var4.putAll(this.allNPCData);
@@ -947,6 +954,7 @@ public class NPCManager {
          }
       }
 
+      saveBlocked = false;
       this.dropDataForExistingPlayerBodies(var2);
       this.restoreLoadedNPCs();
       repairPlayerSlotsForLoad();
@@ -981,6 +989,7 @@ public class NPCManager {
    }
 
    public void save() {
+      if (saveBlocked) return;
       if (!OmniRuntime.saveIfActive()) {
          try {
             SafehouseSocialSystem.prepareForSave();
@@ -1012,19 +1021,8 @@ public class NPCManager {
                }
             }
 
-            File var11 = ZomboidFileSystem.instance.getFileInCurrentSave("NPCFW_Data.bin");
-
-            try (DataOutputStream var13 = new DataOutputStream(new FileOutputStream(var11))) {
-               var13.writeInt(1313882950);
-               var13.writeInt(27);
-               var13.writeInt(var2.size());
-               var13.writeUTF(var1);
-
-               for (NPCData var15 : var2) {
-                  var15.save(var13);
-               }
-            }
-
+            if (saveBlocked) return;
+            NPCSaveFile.write(savePath(), var1, var2);
             DebugLog.log("[NPCFW] Saved " + var2.size() + " NPCs." + (!var1.isEmpty() ? " Restore control=" + var1 : ""));
          } catch (Exception var9) {
             DebugLog.log("[NPCFW] Save error: " + var9.getMessage());
@@ -1050,69 +1048,27 @@ public class NPCManager {
       }
    }
 
+   private static Path savePath() {
+      return ZomboidFileSystem.instance.getFileInCurrentSave(SAVE_FILE).toPath();
+   }
+
    public void load() {
+      saveBlocked = true;
       try {
-         NPCPossession.clearForLoad();
-         repairPlayerSlotsForLoad();
-         File var1 = ZomboidFileSystem.instance.getFileInCurrentSave("NPCFW_Data.bin");
-         if (!var1.exists()) {
+         Path file = savePath();
+         if (Files.notExists(file)) {
+            NPCPossession.clearForLoad();
+            repairPlayerSlotsForLoad();
             this.purgeOrphanRuntimeBodies();
+            saveBlocked = false;
             DebugLog.log("[NPCFW] No save file found, starting fresh.");
             return;
          }
-
-         String var2 = "";
-         DataInputStream var3 = new DataInputStream(new FileInputStream(var1));
-
-         try {
-            int var4 = var3.readInt();
-            int var5;
-            int var6;
-            if (var4 == 1313882950) {
-               var5 = var3.readInt();
-               var6 = var3.readInt();
-            } else {
-               var5 = 1;
-               var6 = var4;
-            }
-
-            if (var5 >= 4) {
-               var2 = var3.readUTF();
-            }
-
-            this.clearLoadedRuntimeNPCs();
-            this.allNPCData.clear();
-            this.archivedNPCs.clear();
-
-            for (int var7 = 0; var7 < var6; var7++) {
-               NPCData var8 = NPCData.load(var3, var5);
-               this.allNPCData.put(var8.npcId, var8);
-               if (var8.isDead) {
-                  this.archivedNPCs.put(var8.npcId, var8);
-               }
-            }
-         } catch (Throwable var10) {
-            try {
-               var3.close();
-            } catch (Throwable var9) {
-               var10.addSuppressed(var9);
-            }
-
-            throw var10;
-         }
-
-         var3.close();
-         this.dropDataForExistingPlayerBodies(var2);
-         this.restoreLoadedNPCs();
-         repairPlayerSlotsForLoad();
-         this.purgeOrphanRuntimeBodies();
-         if (var2 != null && !var2.isEmpty()) {
-            NPCPossession.scheduleControlRestoreAfterLoad(var2);
-         }
-
-         DebugLog.log("[NPCFW] Loaded " + this.allNPCData.size() + " NPCs.");
-      } catch (Exception var11) {
-         DebugLog.log("[NPCFW] Load error: " + var11.getMessage());
+         NPCSaveFile decoded = NPCSaveFile.read(file);
+         installCheckpoint(decoded.records.values(), decoded.controlledId);
+         if (!saveBlocked) DebugLog.log("[NPCFW] Loaded " + allNPCData.size() + " NPCs.");
+      } catch (Exception failure) {
+         blockSave("Load error: " + failure);
       }
    }
 
@@ -1796,6 +1752,7 @@ public class NPCManager {
 
          NPCTraitCompatibility.capture(var1, var2);
          var2.characterWorldVersion = IsoWorld.getWorldVersion();
+         var2.inventoryWorldVersion = var2.characterWorldVersion;
          this.snapshotVehicleSeatState(var1, var2);
          SurvivorDesc var3 = var1.getDescriptor();
          if (var3 != null) {
@@ -1811,49 +1768,49 @@ public class NPCManager {
             var2.survivorDescData = var3 != null ? writeSnapshot(var1x -> var3.save(var1x)) : null;
          } catch (Exception var12) {
             var2.survivorDescData = null;
-            DebugLog.log("[NPCFW] Descriptor snapshot failed for " + var2.npcId + ": " + var12.getMessage());
+            blockSave("Descriptor snapshot failed for " + var2.npcId + ": " + var12.getMessage());
          }
 
          try {
             var2.humanVisualData = var1.getHumanVisual() != null ? writeSnapshot(var1x -> var1.getHumanVisual().save(var1x)) : null;
          } catch (Exception var11) {
             var2.humanVisualData = null;
-            DebugLog.log("[NPCFW] Visual snapshot failed for " + var2.npcId + ": " + var11.getMessage());
+            blockSave("Visual snapshot failed for " + var2.npcId + ": " + var11.getMessage());
          }
 
          try {
             var2.statsData = var1.getStats() != null ? writeSnapshot(var1x -> var1.getStats().save(var1x)) : null;
          } catch (Exception var10) {
             var2.statsData = null;
-            DebugLog.log("[NPCFW] Stats snapshot failed for " + var2.npcId + ": " + var10.getMessage());
+            blockSave("Stats snapshot failed for " + var2.npcId + ": " + var10.getMessage());
          }
 
          try {
             var2.bodyDamageData = var1.getBodyDamage() != null ? writeSnapshot(var1x -> var1.getBodyDamage().save(var1x)) : null;
          } catch (Exception var9) {
             var2.bodyDamageData = null;
-            DebugLog.log("[NPCFW] BodyDamage snapshot failed for " + var2.npcId + ": " + var9.getMessage());
+            blockSave("BodyDamage snapshot failed for " + var2.npcId + ": " + var9.getMessage());
          }
 
          try {
             var2.xpData = var1.getXp() != null ? writeSnapshot(var1x -> var1.getXp().save(var1x)) : null;
          } catch (Exception var8) {
             var2.xpData = null;
-            DebugLog.log("[NPCFW] XP snapshot failed for " + var2.npcId + ": " + var8.getMessage());
+            blockSave("XP snapshot failed for " + var2.npcId + ": " + var8.getMessage());
          }
 
          try {
             var2.knowledgeData = writeSnapshot(var1::saveNPCFWKnowledge);
          } catch (Exception var7) {
             var2.knowledgeData = null;
-            DebugLog.log("[NPCFW] Knowledge snapshot failed for " + var2.npcId + ": " + var7.getMessage());
+            blockSave("Knowledge snapshot failed for " + var2.npcId + ": " + var7.getMessage());
          }
 
          try {
             var2.modDataData = var1.getModData() != null ? writeSnapshot(var1x -> var1.getModData().save(var1x)) : null;
          } catch (Exception var6) {
             var2.modDataData = null;
-            DebugLog.log("[NPCFW] ModData snapshot failed for " + var2.npcId + ": " + var6.getMessage());
+            blockSave("ModData snapshot failed for " + var2.npcId + ": " + var6.getMessage());
          }
 
          try {
@@ -1864,7 +1821,7 @@ public class NPCManager {
             var2.wornItemIndexes = null;
             var2.primaryItemIndex = -1;
             var2.secondaryItemIndex = -1;
-            DebugLog.log("[NPCFW] Inventory snapshot failed for " + var2.npcId + ": " + var5.getMessage());
+            blockSave("Inventory snapshot failed for " + var2.npcId + ": " + var5.getMessage());
          }
       }
    }
@@ -2039,7 +1996,7 @@ public class NPCManager {
                throw new IllegalStateException("Character draft could not be restored", var13);
             }
 
-            DebugLog.log("[NPCFW] Descriptor restore failed for " + var2.npcId + ": " + var13.getMessage());
+            blockSave("Descriptor restore failed for " + var2.npcId + ": " + var13.getMessage());
          }
       }
 
@@ -2054,7 +2011,7 @@ public class NPCManager {
                throw new IllegalStateException("Character draft could not be restored", var12);
             }
 
-            DebugLog.log("[NPCFW] Visual restore failed for " + var2.npcId + ": " + var12.getMessage());
+            blockSave("Visual restore failed for " + var2.npcId + ": " + var12.getMessage());
          }
       }
 
@@ -2066,7 +2023,7 @@ public class NPCManager {
                throw new IllegalStateException("Character draft could not be restored", var11);
             }
 
-            DebugLog.log("[NPCFW] Stats restore failed for " + var2.npcId + ": " + var11.getMessage());
+            blockSave("Stats restore failed for " + var2.npcId + ": " + var11.getMessage());
          }
       }
 
@@ -2078,7 +2035,7 @@ public class NPCManager {
                throw new IllegalStateException("Character draft could not be restored", var10);
             }
 
-            DebugLog.log("[NPCFW] BodyDamage restore failed for " + var2.npcId + ": " + var10.getMessage());
+            blockSave("BodyDamage restore failed for " + var2.npcId + ": " + var10.getMessage());
          }
       }
 
@@ -2090,7 +2047,7 @@ public class NPCManager {
                throw new IllegalStateException("Character draft could not be restored", var9);
             }
 
-            DebugLog.log("[NPCFW] XP restore failed for " + var2.npcId + ": " + var9.getMessage());
+            blockSave("XP restore failed for " + var2.npcId + ": " + var9.getMessage());
          }
       }
 
@@ -2105,7 +2062,7 @@ public class NPCManager {
                throw new IllegalStateException("Character draft could not be restored", var8);
             }
 
-            DebugLog.log("[NPCFW] ModData restore failed for " + var2.npcId + ": " + var8.getMessage());
+            blockSave("ModData restore failed for " + var2.npcId + ": " + var8.getMessage());
          }
       }
 
@@ -2119,13 +2076,14 @@ public class NPCManager {
             }
 
             var1.clearNPCFWKnowledge();
-            DebugLog.log("[NPCFW] Knowledge restore failed for " + var2.npcId + ": " + var7.getMessage());
+            blockSave("Knowledge restore failed for " + var2.npcId + ": " + var7.getMessage());
          }
       }
 
       NPCTraitCompatibility.restore(var1, var2);
       if (var2.inventoryData != null) {
-         var5 = this.restoreInventorySnapshot(var1, var2, var4);
+         var5 = this.restoreInventorySnapshot(var1, var2, var2.inventoryVersion());
+         if (!var5 && !var3) blockSave("Cannot restore inventory for " + var2.npcId);
       }
 
       return var5;
@@ -2222,7 +2180,7 @@ public class NPCManager {
    }
 
    private static byte[] writeSnapshot(NPCManager.BufferWriter var0) throws IOException {
-      for (short var1 = 8192; var1 <= 33554432; var1 *= 2) {
+      for (int var1 = 8192; var1 <= 33554432; var1 *= 2) {
          ByteBuffer var2 = ByteBuffer.allocate(var1);
 
          try {

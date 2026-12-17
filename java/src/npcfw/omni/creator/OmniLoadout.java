@@ -48,7 +48,7 @@ final class OmniLoadout {
 
    static void copy(NPCData var0, NPCData var1) {
       var1.inventoryData = var0.inventoryData;
-      var1.characterWorldVersion = var0.characterWorldVersion;
+      var1.inventoryWorldVersion = var0.inventoryVersion();
       var1.wornLocations = var0.wornLocations;
       var1.wornItemIndexes = var0.wornItemIndexes;
       var1.primaryItemIndex = var0.primaryItemIndex;

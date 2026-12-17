@@ -5055,10 +5055,12 @@ public class NPCBootstrap {
    }
 
    public void npcfwSave() {
+      if (NPCManager.getInstance().isSaveBlocked()) return;
       CombatTestRunner.stop("STOPPED", "SaveInterrupted");
       OmniCreator.save();
       if (!OmniRuntime.saveIfActive()) {
          NPCManager.getInstance().save();
+         if (NPCManager.getInstance().isSaveBlocked()) return;
          SafehouseManager.getInstance().save();
       }
    }

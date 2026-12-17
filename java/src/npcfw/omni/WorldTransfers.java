@@ -187,7 +187,6 @@ public final class WorldTransfers {
                      var18.put("generated", Base64.getEncoder().encodeToString(WorldInventory.encode(var7)));
                   }
 
-                  byte[] var19 = var0.npc.inventoryData;
 
                   for (InventoryItem var16 : new ArrayList<>(var11.getItems())) {
                      var11.Remove(var16);
@@ -195,7 +194,7 @@ public final class WorldTransfers {
                   }
 
                   WorldInventory.store(var0);
-                  commit(var18, var0, var19);
+                  commit(var18);
                   var6.durable = true;
                   if (!var5) {
                      apply(var18, var1.getSquare());
@@ -235,7 +234,6 @@ public final class WorldTransfers {
                int var9 = 0;
                int var10 = 0;
                float var11 = 0.0F;
-               byte[] var12 = var0.npc.inventoryData;
 
                for (InventoryItem var14 : new ArrayList<>(var6.getItems())) {
                   if (!(var14 instanceof Clothing)
@@ -260,7 +258,7 @@ public final class WorldTransfers {
                   }
 
                   WorldInventory.store(var0);
-                  commit(var16, var0, var12);
+                  commit(var16);
                   var3.durable = true;
                   apply(var16, var1.getSquare());
                   return var16.getInt("count");
@@ -280,7 +278,6 @@ public final class WorldTransfers {
 
       try {
          ItemContainer var2 = WorldInventory.get(var0);
-         byte[] var3 = var0.npc.inventoryData;
          JSONObject var4 = new JSONObject()
             .put("id", serial + 1L)
             .put("kind", "DEAD")
@@ -303,12 +300,13 @@ public final class WorldTransfers {
 
          var4.put("worn", var5);
          if (var0.npc.humanVisualData != null) {
+            if (var0.npc.characterWorldVersion > 0) var4.put("visualVersion", var0.npc.characterWorldVersion);
             var4.put("visual", Base64.getEncoder().encodeToString(var0.npc.humanVisualData));
          }
 
          var2.removeAllItems();
          WorldInventory.store(var0);
-         commit(var4, var0, var3);
+         commit(var4);
          var1.durable = true;
          IsoGridSquare var9 = IsoWorld.instance.currentCell.getGridSquare(var4.getInt("x"), var4.getInt("y"), var4.getInt("z"));
          if (var9 != null) {
@@ -440,7 +438,7 @@ public final class WorldTransfers {
       }
    }
 
-   private static void commit(JSONObject var0, WorldState.Actor var1, byte[] var2) throws IOException {
+   private static void commit(JSONObject var0) throws IOException {
       index(var0);
 
       try {
@@ -449,8 +447,7 @@ public final class WorldTransfers {
          journal.remove(journal.size() - 1);
          byChunk.get(key(var0.getInt("x"), var0.getInt("y"))).remove(var0);
          serial--;
-         var1.npc.inventoryData = var2;
-         WorldInventory.invalidate(var1.npc.npcId);
+         // The caller restores the inventory, its version and equipment indices together.
          throw var4;
       }
    }
@@ -489,7 +486,7 @@ public final class WorldTransfers {
             var5.setSourceGrid(var1);
             var13.getModData().rawset("OmniNPC", var0.getString("actor"));
             if (var0.has("visual")) {
-               var13.getHumanVisual().load(ByteBuffer.wrap(Base64.getDecoder().decode(var0.getString("visual"))), var4);
+               var13.getHumanVisual().load(ByteBuffer.wrap(Base64.getDecoder().decode(var0.getString("visual"))), var0.optInt("visualVersion", var4));
             } else {
                if (!var0.getString("hair").isEmpty()) {
                   var13.getHumanVisual().setHairModel(var0.getString("hair"));
@@ -559,6 +556,7 @@ public final class WorldTransfers {
 
    private static final class Backup {
       final byte[] inventory;
+      final int inventoryVersion;
       final int primary;
       final int secondary;
       final int[] worn;
@@ -566,6 +564,7 @@ public final class WorldTransfers {
 
       Backup(WorldState.Actor var1) {
          this.inventory = var1.npc.inventoryData;
+         this.inventoryVersion = var1.npc.inventoryWorldVersion;
          this.primary = var1.npc.primaryItemIndex;
          this.secondary = var1.npc.secondaryItemIndex;
          this.worn = var1.npc.wornItemIndexes == null ? null : (int[])var1.npc.wornItemIndexes.clone();
@@ -576,6 +575,7 @@ public final class WorldTransfers {
             OmniRuntime.fail("World transfer awaiting recovery: " + var2);
          } else {
             var1.npc.inventoryData = this.inventory;
+            var1.npc.inventoryWorldVersion = this.inventoryVersion;
             var1.npc.primaryItemIndex = this.primary;
             var1.npc.secondaryItemIndex = this.secondary;
             var1.npc.wornItemIndexes = this.worn;

@@ -17,7 +17,7 @@ import npcfw.safehouse.SafehouseJob;
 import npcfw.safehouse.guard.GuardJobConfig;
 
 public class NPCData {
-   public static final int CURRENT_VERSION = 27;
+   public static final int CURRENT_VERSION = 28;
    public static final int MAX_PERCEPTION_JOURNAL_ENTRIES = 32;
    public static final int MAX_RELATIONSHIP_SUBJECTS = 32;
    public static final int MAX_RELATIONSHIP_MEMORIES_PER_SUBJECT = 4;
@@ -75,6 +75,17 @@ public class NPCData {
    public String hairStyle;
    public String beardStyle;
    public int characterWorldVersion;
+   // A remote inventory may be rewritten before the rest of a legacy character.
+   public int inventoryWorldVersion;
+
+   public int inventoryVersion() {
+      if (inventoryWorldVersion > 0) return inventoryWorldVersion;
+      return characterWorldVersion > 0 ? characterWorldVersion : zombie.iso.IsoWorld.getWorldVersion();
+   }
+
+   public static void checkVersion(int version) throws IOException {
+      if (version < 1 || version > CURRENT_VERSION) throw new IOException("Unsupported NPC version: " + version);
+   }
    public byte[] survivorDescData;
    public byte[] humanVisualData;
    public byte[] statsData;
@@ -548,6 +559,7 @@ public class NPCData {
       var1.writeUTF(CombatProfile.courage(this.combatCourage).name());
       var1.writeUTF(CombatProfile.discipline(this.combatDiscipline).name());
       var1.writeUTF(PartyFormation.parse(this.partyFormation).name());
+      var1.writeInt(this.inventoryWorldVersion);
    }
 
    public static NPCData load(DataInputStream var0) throws IOException {
@@ -555,8 +567,10 @@ public class NPCData {
    }
 
    public static NPCData load(DataInputStream var0, int var1) throws IOException {
+      checkVersion(var1);
       NPCData var2 = new NPCData("", false);
       var2.npcId = var0.readUTF();
+      if (var2.npcId.isBlank()) throw new IOException("Missing NPC identity");
       var2.displayName = var0.readUTF();
       var2.isFemale = var0.readBoolean();
       var2.age = var0.readInt();
@@ -806,6 +820,9 @@ public class NPCData {
          var2.partyFormation = PartyFormation.parse(var0.readUTF()).name();
       }
 
+      var2.inventoryWorldVersion = var1 >= 28 ? var0.readInt() : var2.characterWorldVersion;
+      if (var2.inventoryWorldVersion < 0 || var2.characterWorldVersion < 0)
+         throw new IOException("Invalid NPC world version");
       return var2;
    }
 

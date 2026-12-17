@@ -29,7 +29,7 @@ public final class WorldInventory {
    private static final Map<String, WorldInventory.Pod> cache = new HashMap<>();
 
    public static byte[] encode(WorldInventory.Encoder var0) throws IOException {
-      for (short var1 = 4096; var1 <= 33554432; var1 *= 2) {
+      for (int var1 = 4096; var1 <= 33554432; var1 *= 2) {
          ByteBuffer var2 = ByteBuffer.allocate(var1);
 
          try {
@@ -64,7 +64,7 @@ public final class WorldInventory {
          var1.container = new ItemContainer();
          if (var0.npc.inventoryData != null) {
             var1.order = var1.container
-               .load(ByteBuffer.wrap(var0.npc.inventoryData), var0.npc.characterWorldVersion > 0 ? var0.npc.characterWorldVersion : IsoWorld.getWorldVersion());
+               .load(ByteBuffer.wrap(var0.npc.inventoryData), var0.npc.inventoryVersion());
          } else {
             var1.order = new ArrayList<>();
             LinkedHashMap<String, Integer> var2 = new LinkedHashMap();
@@ -145,7 +145,7 @@ public final class WorldInventory {
       }
 
       var2.inventoryData = var13;
-      var2.characterWorldVersion = IsoWorld.getWorldVersion();
+      var2.inventoryWorldVersion = IsoWorld.getWorldVersion();
       var1.snapshot = var13;
       equipment(var0, var1.container);
    }

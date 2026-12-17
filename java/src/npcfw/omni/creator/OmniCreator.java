@@ -1079,7 +1079,7 @@ public final class OmniCreator {
          var0.save(var2);
       }
 
-      return "v27:" + Base64.getEncoder().encodeToString(var1.toByteArray());
+      return "v" + NPCData.CURRENT_VERSION + ":" + Base64.getEncoder().encodeToString(var1.toByteArray());
    }
 
    static NPCData decodeNpc(String var0) throws IOException {
@@ -1093,7 +1093,7 @@ public final class OmniCreator {
             throw new IOException("Invalid NPC record version", var6);
          }
 
-         if (var1 < 24 || var1 > 27) {
+         if (var1 < 24 || var1 > NPCData.CURRENT_VERSION) {
             throw new IOException("Unsupported NPC record version: " + var1);
          }
 
@@ -1724,7 +1724,7 @@ public final class OmniCreator {
          if (var8.inventoryData != null) {
             try (OmniPortability var9 = new OmniPortability(json(var0.entries, "dictionary.json"), var0.world.hoursDelta())) {
                ItemContainer var10 = new ItemContainer();
-               ArrayList var11 = var10.load(ByteBuffer.wrap(var8.inventoryData), var8.characterWorldVersion);
+               ArrayList var11 = var10.load(ByteBuffer.wrap(var8.inventoryData), var8.inventoryVersion());
                JSONArray var12 = new JSONArray();
                OmniWorldSnapshot.inventoryContents(var10, var12);
                OmniWorldSnapshot.verifyInventory(var7.getJSONArray("contents"), var12, "NPC_INVENTORY_MISMATCH: " + var7.getString("name"));
@@ -1740,6 +1740,7 @@ public final class OmniCreator {
 
                ArrayList[] var28 = new ArrayList[1];
                var8.inventoryData = WorldInventory.encode(var2x -> var28[0] = var10.save(var2x));
+               var8.inventoryWorldVersion = IsoWorld.getWorldVersion();
                var8.primaryItemIndex = var28[0].indexOf(var13);
                var8.secondaryItemIndex = var28[0].indexOf(var14);
 

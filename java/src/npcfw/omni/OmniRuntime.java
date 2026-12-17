@@ -160,6 +160,7 @@ public final class OmniRuntime implements MetaSimulation.Environment {
             if (var25 == null) {
                SafehouseManager.getInstance().load();
                NPCManager.getInstance().load();
+               if (NPCManager.getInstance().isSaveBlocked()) throw new IOException("Unsafe legacy NPC import");
                world = new WorldState();
                world.seed = System.currentTimeMillis();
                world.nextDecision = minute() + 1L;
@@ -253,6 +254,7 @@ public final class OmniRuntime implements MetaSimulation.Environment {
    }
 
    public static void checkpoint() throws IOException {
+      if (!fault.isEmpty() || NPCManager.getInstance().isSaveBlocked()) throw new IOException("Unsafe NPC checkpoint");
       if (loaded && !saving) {
          saving = true;
 
@@ -270,7 +272,7 @@ public final class OmniRuntime implements MetaSimulation.Environment {
 
             try (DataOutputStream var17 = new DataOutputStream(var16)) {
                var17.writeInt(2);
-               var17.writeInt(27);
+               var17.writeInt(NPCData.CURRENT_VERSION);
                var17.writeUTF(IsoWorld.instance.getMap());
                String var3 = NPCPossession.getSaveRestoreNpcId();
                var17.writeUTF(var3 == null ? "" : var3);
@@ -1491,7 +1493,7 @@ public final class OmniRuntime implements MetaSimulation.Environment {
                                        for (int var14 = 0; var14 < var13; var14++) {
                                           NPCData var15 = NPCData.load(var11, var12);
                                           if (var15.npcId.equals(var0)) {
-                                             var10x = itemIds(WorldInventory.decode(var15.inventoryData, var15.characterWorldVersion)).containsAll(var3);
+                                             var10x = itemIds(WorldInventory.decode(var15.inventoryData, var15.inventoryVersion())).containsAll(var3);
                                              break;
                                           }
                                        }
@@ -1553,7 +1555,7 @@ public final class OmniRuntime implements MetaSimulation.Environment {
          throw new IOException("Unsupported Omni checkpoint");
       } else {
          int var2 = var0.readInt();
-         if (var2 >= 24 && var2 <= 27) {
+         if (var2 >= 24 && var2 <= NPCData.CURRENT_VERSION) {
             return var2;
          } else {
             throw new IOException("Unsupported NPC data version: " + var2);
