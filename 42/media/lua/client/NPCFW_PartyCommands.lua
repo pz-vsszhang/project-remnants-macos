@@ -20,6 +20,7 @@ local RESULT_LABELS = {
     no_building = getText("IGUI_NPCFW_PartyCommands_NotInsideABuilding"),
     own_safehouse = getText("IGUI_NPCFW_PartyCommands_RefusedSafehouse"),
     no_loot = getText("IGUI_NPCFW_PartyCommands_NoMatchingLoot"),
+    loot_weight_limit = getText("IGUI_NPCFW_Loot_WeightLimit"),
     inventory_full = getText("IGUI_NPCFW_PartyCommands_InventoryFull"),
     dead = "dead",
     invalid = "invalid",
@@ -30,7 +31,7 @@ local RESULT_ORDER = {
     "queued", "accepted", "already_full", "no_magazines", "no_weapon",
     "not_ranged", "no_ammo", "busy", "jammed", "critical_work",
     "no_rest_spot", "no_building", "own_safehouse", "no_loot",
-    "inventory_full", "dead", "invalid", "failed",
+    "loot_weight_limit", "inventory_full", "dead", "invalid", "failed",
 }
 
 local LOOT_ICON = getTexture("media/ui/Search_Icon_On.png")

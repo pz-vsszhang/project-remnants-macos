@@ -2222,6 +2222,7 @@
     "IGUI_NPCFW_PartyCommands_NotInsideABuilding": "不在建筑内",
     "IGUI_NPCFW_PartyCommands_RefusedSafehouse": "拒绝返回安全屋",
     "IGUI_NPCFW_PartyCommands_NoMatchingLoot": "没有符合条件的物资",
+    "IGUI_NPCFW_Loot_WeightLimit": "再拿就太重了，得先卸点东西。",
     "IGUI_NPCFW_PartyCommands_InventoryFull": "物品栏已满",
     "IGUI_NPCFW_PartyCommands_PartyMember": "队员",
     "IGUI_NPCFW_PartyCommands_Leader": "队长：",

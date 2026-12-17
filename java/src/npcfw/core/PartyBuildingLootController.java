@@ -47,7 +47,6 @@ import zombie.network.GameClient;
 
 public final class PartyBuildingLootController {
    private static final String TASK_SOURCE = "party-building-loot";
-   private static final float CAPACITY_LIMIT = 0.9F;
    private static final int MAX_MOVE_ATTEMPTS = 2;
    private static final int MAX_BLOCKED_ATTEMPTS = 3;
    private static final long BLOCKED_RETRY_MS = 2000L;
@@ -86,7 +85,7 @@ public final class PartyBuildingLootController {
             return "own_safehouse";
          } else if (atCapacityLimit(var0)) {
             emit(var0, var1, "loot.full");
-            return "inventory_full";
+            return "loot_weight_limit";
          } else {
             ArrayList var6 = collectSources(var1, var4, var2);
             if (var6.isEmpty()) {
@@ -403,11 +402,10 @@ public final class PartyBuildingLootController {
                   int var8 = 99;
 
                   for (InventoryItem var10 : var1.batch) {
-                     if (var10 != null && var10.getContainer() == var0.getInventory()) {
+                     if (var10 != null && var0.getInventory().getItemWithIDRecursiv(var10.getID()) == var10) {
                         var1.lootedCount++;
                         var1.manifest.merge(var10.getDisplayName() + " @ " + sourceLabel(var1.current), 1, Integer::sum);
                         var8 = Math.min(var8, rolePriority(SafehouseHaulerJob.classifyRole(var10)));
-                        stowLootItem(var0, var10);
                      }
                   }
 
@@ -425,22 +423,6 @@ public final class PartyBuildingLootController {
             }
          } else if (var1.current == null || !canReach(var0, var1.current) || !queueSearchOrTransfer(var0, var1)) {
             releaseCurrent(var0, var1);
-         }
-      }
-   }
-
-   private static void stowLootItem(IsoPlayer var0, InventoryItem var1) {
-      if (var0 != null && var1 != null && var1.getContainer() == var0.getInventory()) {
-         for (InventoryItem var3 : new ArrayList<>(var0.getInventory().getItems())) {
-            if (var3 instanceof InventoryContainer && var3 != var1 && var0.isEquipped(var3)) {
-               ItemContainer var4 = ((InventoryContainer)var3).getInventory();
-               if (var4 != null && var4.isItemAllowed(var1) && var4.hasRoomFor(var0, var1)) {
-                  var4.AddItem(var1);
-                  var0.getInventory().setDrawDirty(true);
-                  var4.setDrawDirty(true);
-                  return;
-               }
-            }
          }
       }
    }
@@ -611,6 +593,7 @@ public final class PartyBuildingLootController {
                ? NPCItemTransferExecutor.takeFromContainer(var3, var2.container)
                : NPCItemTransferExecutor.pickupWorld(var2.worldObject, (InventoryItem)var3.get(0));
             var1.phase = PartyBuildingLootController.Phase.TAKE;
+            var4.setExtra("loot.pack", true);
             var1.task = var4;
             var1.batch.clear();
             var1.batch.addAll(var3);
@@ -636,9 +619,7 @@ public final class PartyBuildingLootController {
             int var5 = 0;
             InventoryItem var6 = null;
             boolean var7 = false;
-            float var8 = Math.max(
-               0.0F, Math.min(capacityRemaining(var0), var0.getInventory().getEffectiveCapacity(var0) - var0.getInventory().getCapacityWeight())
-            );
+            LootPacking packing = new LootPacking(var0);
 
             for (InventoryItem var10 : var3) {
                if (var10 != null && !var1.priorInventory.contains(var10) && !var1.acquiredIdentities.contains(var10)) {
@@ -651,12 +632,8 @@ public final class PartyBuildingLootController {
                         int var12 = Math.max(1, var10.getCount());
                         int var13 = var1.all ? var12 : Math.min(var12, var1.quantity - var1.lootedCount);
                         var13 = Math.min(var13, 10000);
-                        float var14 = Math.max(0.0F, var10.getUnequippedWeight()) / var12;
-                        if (var14 > 0.0F) {
-                           var13 = Math.min(var13, (int)Math.min(2.147483647E9, Math.floor((var8 + 0.001F) / var14)));
-                        }
-
-                        if (var13 <= 0 || !var0.getInventory().isItemAllowed(var10)) {
+                        var13 = packing.fittingCount(var10, var13);
+                        if (var13 <= 0) {
                            var1.capacitySkipped++;
                            var2.capacitySkipped = true;
                         } else if (var11 > var4) {
@@ -682,6 +659,7 @@ public final class PartyBuildingLootController {
                   ? NPCItemTransferExecutor.takeFromContainer(var6, var2.container, var5)
                   : NPCItemTransferExecutor.pickupWorld(var2.worldObject, var6);
                var1.phase = PartyBuildingLootController.Phase.TAKE;
+               var15.setExtra("loot.pack", true);
                var1.task = var15;
                var1.phaseStartedAtMs = System.currentTimeMillis();
                var1.batch.clear();
@@ -780,13 +758,11 @@ public final class PartyBuildingLootController {
       ArrayList<InventoryItem> var3 = eligibleItems(var2, var1.filterId);
       Collections.sort(var3, Comparator.comparingInt(var0x -> rolePriority(SafehouseHaulerJob.classifyRole(var0x))));
       ArrayList var4 = new ArrayList();
-      float var5 = capacityRemaining(var0);
+      LootPacking packing = new LootPacking(var0);
 
       for (InventoryItem var7 : var3) {
-         float var8 = Math.max(0.0F, var7.getUnequippedWeight());
-         if (!(var8 > var5 + 0.001F) && var0.getInventory().hasRoomFor(var0, var7)) {
+         if (packing.reserve(var7)) {
             var4.add(var7);
-            var5 -= var8;
             if (var2.worldObject != null) {
                break;
             }
@@ -796,6 +772,7 @@ public final class PartyBuildingLootController {
          }
       }
 
+      var1.weightBlocked |= packing.weightBlocked;
       return var4;
    }
 
@@ -1357,11 +1334,7 @@ public final class PartyBuildingLootController {
    }
 
    private static boolean atCapacityLimit(IsoPlayer var0) {
-      return var0 == null || var0.getMaxWeight() <= 0 || var0.getInventoryWeight() >= var0.getMaxWeight() * 0.9F;
-   }
-
-   private static float capacityRemaining(IsoPlayer var0) {
-      return Math.max(0.0F, var0.getMaxWeight() * 0.9F - var0.getInventoryWeight());
+      return var0 == null || var0.getMaxWeight() <= 0 || var0.getInventoryWeight() > LootPacking.limit(var0);
    }
 
    private static boolean reserve(IsoPlayer var0, PartyBuildingLootController.Source var1) {
@@ -1754,6 +1727,7 @@ public final class PartyBuildingLootController {
       boolean foundDialogueEmitted;
       float elapsedSeconds;
       int lootedCount;
+      boolean weightBlocked;
       int capacitySkipped;
       final Map<String, Integer> manifest = new LinkedHashMap<>();
       final long startedAtMs = System.currentTimeMillis();
@@ -1853,7 +1827,9 @@ public final class PartyBuildingLootController {
                   ? "Full"
                   : ("loot order timed out".equals(var1) ? "Timeout" : (var2 > 0 ? "Partial" : (this.lootedCount <= 4 ? "Small" : "Good")))
             );
-         String var5 = PartyBuildingLootController.pickLine("IGUI_NPCFW_OrderSpeech_Complete_LOOT_" + var4 + "_", var3);
+         String var5 = weightBlocked || "inventory capacity reached".equals(var1)
+            ? Translator.getText("IGUI_NPCFW_Loot_WeightLimit")
+            : PartyBuildingLootController.pickLine("IGUI_NPCFW_OrderSpeech_Complete_LOOT_" + var4 + "_", var3);
          if (this.lootedCount <= 0) {
             return var5;
          } else {

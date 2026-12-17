@@ -2222,6 +2222,7 @@
     "IGUI_NPCFW_PartyCommands_NotInsideABuilding": "not inside a building",
     "IGUI_NPCFW_PartyCommands_RefusedSafehouse": "refused safehouse",
     "IGUI_NPCFW_PartyCommands_NoMatchingLoot": "no matching loot",
+    "IGUI_NPCFW_Loot_WeightLimit": "Any more would be too heavy. I need to unload first.",
     "IGUI_NPCFW_PartyCommands_InventoryFull": "inventory full",
     "IGUI_NPCFW_PartyCommands_PartyMember": "Party member",
     "IGUI_NPCFW_PartyCommands_Leader": "Leader: ",

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import npcfw.conversation.NPCDirectOrderController;
 import npcfw.core.IsoNPC;
+import npcfw.core.LootPacking;
 import npcfw.inventory.NPCContainerAccess;
 import npcfw.nav.NavGrid;
 import npcfw.omni.WorldTransfers;
@@ -443,7 +444,17 @@ public class NPCItemTransferExecutor implements NPCTaskExecutor {
       }
    }
 
-   private boolean performTransfer(IsoPlayer var1, NPCTask var2) {
+   private boolean performTransfer(IsoPlayer actor, NPCTask task) {
+      if (!Boolean.TRUE.equals(task.getExtra("loot.pack"))) return transfer(actor, task);
+      List<InventoryItem> batch = this.items(task);
+      LootPacking plan = LootPacking.plan(actor, batch, this.amount(task));
+      if (plan == null) return this.invalid(task, "Full", "I cannot carry that load.");
+      if (!transfer(actor, task)) return false;
+      plan.stow(batch);
+      return true;
+   }
+
+   private boolean transfer(IsoPlayer var1, NPCTask var2) {
       String var3 = this.mode(var2);
       InventoryItem var4 = this.item(var2);
 
