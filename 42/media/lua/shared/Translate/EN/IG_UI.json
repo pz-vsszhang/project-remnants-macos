@@ -654,6 +654,8 @@
     "IGUI_NPCFW_Activity_COOK_RECIPE_WAIT": "Waiting for the recipe to cook",
     "IGUI_NPCFW_Activity_COOK_RECIPE_UNLOAD": "Taking the recipe out of the cooking station",
     "IGUI_NPCFW_Activity_COOK_RECIPE_STORE": "Storing the finished food",
+    "IGUI_NPCFW_CorpseVehicle": "A vehicle is in the way. Can you move it?",
+    "IGUI_NPCFW_CorpseBlocked": "I can't move the body. Can you clear the way?",
     "IGUI_NPCFW_Activity_HAULING_CORPSE_SCAN": "Looking for bodies",
     "IGUI_NPCFW_Activity_HAULING_CORPSE_FETCH": "Approaching a body",
     "IGUI_NPCFW_Activity_HAULING_CORPSE_PICKUP": "Getting ready to drag a body",

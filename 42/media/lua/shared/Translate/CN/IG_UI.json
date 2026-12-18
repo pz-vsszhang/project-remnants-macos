@@ -654,6 +654,8 @@
     "IGUI_NPCFW_Activity_COOK_RECIPE_WAIT": "等待食谱",
     "IGUI_NPCFW_Activity_COOK_RECIPE_UNLOAD": "拿出食谱的东西",
     "IGUI_NPCFW_Activity_COOK_RECIPE_STORE": "储存已成的食物",
+    "IGUI_NPCFW_CorpseVehicle": "车挡住了路，能挪一下车吗？",
+    "IGUI_NPCFW_CorpseBlocked": "我搬不过去，能帮我清一下路吗？",
     "IGUI_NPCFW_Activity_HAULING_CORPSE_SCAN": "正在寻找尸体",
     "IGUI_NPCFW_Activity_HAULING_CORPSE_FETCH": "正前往尸体所在位置",
     "IGUI_NPCFW_Activity_HAULING_CORPSE_PICKUP": "正在抓住尸体准备拖动",

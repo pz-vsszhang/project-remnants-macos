@@ -12,6 +12,10 @@ import java.util.WeakHashMap;
 import java.util.Map.Entry;
 import npcfw.core.GibberishBridge;
 import npcfw.core.IsoNPC;
+import npcfw.core.NPCTranslation;
+import npcfw.vehicle.VehicleAccess;
+import zombie.characters.IsoZombie;
+import zombie.vehicles.BaseVehicle;
 import npcfw.core.NPCManager;
 import npcfw.inventory.NPCContainerAccess;
 import npcfw.nav.NavGrid;
@@ -71,7 +75,7 @@ public final class SafehouseHaulerJob {
    private static final long CORPSE_APPROACH_RANGE_TIMEOUT_MS = 1500L;
    private static final long CORPSE_RELEASE_FORCE_MS = 3000L;
    private static final long FAILURE_COOLDOWN_MS = 18000L;
-   private static final long CORPSE_FAILURE_COOLDOWN_MS = 3000L;
+   private static final long CORPSE_FAILURE_COOLDOWN_MS = 60000L;
    private static final long HOUSEKEEPING_INTERVAL_MS = 5000L;
    private static final HashMap<String, SafehouseHaulerJob.Reservation> RESERVATIONS = new HashMap<>();
    private static final IdentityHashMap<IsoDeadBody, SafehouseHaulerJob.Reservation> CORPSE_RESERVATIONS = new IdentityHashMap<>();
@@ -507,7 +511,7 @@ public final class SafehouseHaulerJob {
                return beginCorpseGrab(var0, var1, var2);
             }
 
-            if (hasRunnableTask(var0) || var1.moveAttempts < 2 && queueCorpseApproach(var0, var1)) {
+            if (hasRunnableTask(var0) || var1.moveAttempts < 4 && queueCorpseApproach(var0, var1)) {
                setTask(var0, "HAULING_CORPSE_FETCH");
                return true;
             } else {
@@ -530,8 +534,8 @@ public final class SafehouseHaulerJob {
             var1.actionStartedAtMs = var2;
          }
 
-         String var6 = callLuaString("NPCFW_corpseActionStatus", var0);
-         if ("complete".equals(var6) && var0.isDraggingCorpse() && !var0.getWrappedGrappleable().isPickingUpBody()) {
+         // The timed action can finish before the grapple animation starts.
+         if (var0.isDraggingCorpse() && draggingOwnBody(var0, var1) && !var0.getWrappedGrappleable().isPickingUpBody()) {
             var0.getTaskRunner().reset(var0);
             var1.phase = SafehouseHaulerJob.CorpsePhase.MOVE_ZONE;
             var1.actionQueued = false;
@@ -543,10 +547,10 @@ public final class SafehouseHaulerJob {
             } else {
                return true;
             }
-         } else if (!"failed".equals(var6) && !"cancelled".equals(var6) && var2 - var1.actionStartedAtMs <= 8000L) {
+         } else if (var2 - var1.actionStartedAtMs <= CORPSE_ACTION_TIMEOUT_MS * 2 && !"failed".equals(callLuaString("NPCFW_corpseActionStatus", var0))) {
             setTask(var0, "HAULING_CORPSE_PICKUP");
             return true;
-         } else if (retryCorpseApproach(var0, var1)) {
+         } else if (!var0.isGrappling() && isHaulableCorpse(var1.corpse) && retryCorpseApproach(var0, var1)) {
             return true;
          } else {
             abandonCorpsePlan(var0, var1, "corpse pickup failed");
@@ -571,9 +575,12 @@ public final class SafehouseHaulerJob {
 
             String var4 = callLuaString("NPCFW_corpseActionStatus", var0);
             if ("complete".equals(var4) && !var0.isDraggingCorpse()) {
-               if (atCorpseZone(var1.corpse, var1.zone)) {
+               if (var1.inventory != null && var1.inventory.getParent() instanceof IsoDeadBody
+                     && atCorpseZone((IsoDeadBody)var1.inventory.getParent(), var1.zone)) {
+                  DebugLog.log("[NPCFW] Corpse delivered at " + var1.inventory.getParent().getX() + "," + var1.inventory.getParent().getY());
                   finishCorpsePlan(var0, var1);
                } else {
+                  if (var2 - var1.actionStartedAtMs < CORPSE_ACTION_TIMEOUT_MS) return true;
                   abandonCorpsePlan(var0, var1, "corpse dropped outside zone");
                }
 
@@ -592,14 +599,15 @@ public final class SafehouseHaulerJob {
       } else if (!var0.isDraggingCorpse()) {
          abandonCorpsePlan(var0, var1, "corpse dropped before zone");
          return false;
-      } else if (var1.zoneTask != null && var1.zoneTask.status == NPCTask.Status.COMPLETED) {
+      } else if (!var1.detouring && readyToDrop(var0, var1)
+            && zoneOpen(var0, var1.zone)) {
          var0.getTaskRunner().reset(var0);
          var1.zoneTask = null;
          var1.phase = SafehouseHaulerJob.CorpsePhase.DROP;
          var1.actionQueued = false;
          setTask(var0, "HAULING_CORPSE_DROP");
          return tickCorpsePlan(var0, var1, var2);
-      } else if (hasRunnableTask(var0) || var1.moveAttempts < 2 && queueCorpseZoneMove(var0, var1)) {
+      } else if (continueDrag(var0, var1, var2)) {
          setTask(var0, "DRAGGING_CORPSE_TO_ZONE");
          return true;
       } else {
@@ -609,6 +617,10 @@ public final class SafehouseHaulerJob {
    }
 
    private static boolean beginCorpseGrab(IsoNPC var0, SafehouseHaulerJob.CorpsePlan var1, long var2) {
+      if (!zoneOpen(var0, var1.zone)) {
+         cancelCorpsePlan(var0, false);
+         return false;
+      }
       var0.getTaskRunner().reset(var0);
       var1.approachTask = null;
       var1.approachPoint = null;
@@ -629,6 +641,7 @@ public final class SafehouseHaulerJob {
          } else {
             NPCTask var3 = NPCMoveTargets.moveToPreciseInteractionPoint(var2, "SafehouseHauler");
             NPCMoveTargets.markWalkOnly(var3);
+            var3.setExtra("corpseHaul", true);
             var0.getTaskRunner().addTask(var0, var3);
             var1.approachTask = var3;
             var1.approachPoint = var2;
@@ -642,37 +655,130 @@ public final class SafehouseHaulerJob {
    private static NPCMoveTargets.Point nativeCorpseGrabPoint(IsoNPC var0, SafehouseHaulerJob.CorpsePlan var1) {
       IsoDeadBody var2 = var1 != null ? var1.corpse : null;
       if (var0 != null && var2 != null && var2.getSquare() != null) {
-         Vector2f var3 = var2.getGrabHeadPosition(new Vector2f());
-         Vector2f var4 = var2.getGrabLegsPosition(new Vector2f());
-         boolean var5 = var2.canBeGrabbedFrom(var3.x, var3.y);
-         boolean var6 = var2.canBeGrabbedFrom(var4.x, var4.y);
-         Vector2f var7 = null;
-         if (var5 && var6) {
-            float var8 = NPCMoveTargets.distanceSq(var0.getX(), var0.getY(), var3.x, var3.y);
-            float var9 = NPCMoveTargets.distanceSq(var0.getX(), var0.getY(), var4.x, var4.y);
-            boolean var10 = var8 <= var9;
-            var7 = var1.moveAttempts == 0 ? (var10 ? var3 : var4) : (var10 ? var4 : var3);
-         } else if (var5) {
-            var7 = var3;
-         } else if (var6) {
-            var7 = var4;
+         int z = NavGrid.levelOf(var2);
+         // A bumper can overlap the tile without covering the body.
+         BaseVehicle vehicle = var2.getSquare().getVehicleContainer();
+         if (vehicle != null && (vehicle.getPoly() == null || vehicle.getPoly().containsPoint(var2.getX(), var2.getY()))) {
+            blocked(var0, true);
+            return null;
          }
+         Vector2f head = var2.getGrabHeadPosition(new Vector2f());
+         Vector2f legs = var2.getGrabLegsPosition(new Vector2f());
+         NPCMoveTargets.Point best = null;
+         int grip = 0;
+         float cost = Float.MAX_VALUE;
+         // Two native grips, then tile centres reachable by the vanilla grab action.
+         for (int i = 0; i < 11; i++) {
+            if (i == 2 && best != null) break;
+            float x = i == 0 ? head.x : i == 1 ? legs.x : var2.getSquare().getX() + (i - 2) % 3 - 0.5F;
+            float y = i == 0 ? head.y : i == 1 ? legs.y : var2.getSquare().getY() + (i - 2) / 3 - 0.5F;
+            if ((var1.triedGrips & (1 << i)) != 0 || !var2.canBeGrabbedFrom(x, y) || !var0.canStandAt(x, y, z)) continue;
+            float distance = NPCMoveTargets.distanceSq(var0.getX(), var0.getY(), x, y);
+            if (distance < cost) {
+               best = new NPCMoveTargets.Point(x, y, z);
+               cost = distance;
+               grip = i;
+            }
 
-         if (var7 == null && var2.canBeGrabbedFrom(var2.getX(), var2.getY())) {
-            var7 = new Vector2f(var2.getX(), var2.getY());
          }
-
-         return var7 != null ? new NPCMoveTargets.Point(var7.x, var7.y, NavGrid.levelOf(var2)) : null;
-      } else {
-         return null;
+         if (best != null) {
+            var1.triedGrips |= 1 << grip;
+            if (vehicle != null) DebugLog.log("[NPCFW] Corpse beside vehicle at " + var2.getX() + "," + var2.getY() + " grip=" + best.x + "," + best.y);
+         }
+         return best;
       }
+      return null;
    }
 
-   private static boolean queueCorpseZoneMove(IsoNPC var0, SafehouseHaulerJob.CorpsePlan var1) {
+   private static boolean draggingOwnBody(IsoNPC npc, CorpsePlan plan) {
+      return npc.getGrapplingTarget() instanceof IsoZombie
+         && ((IsoZombie)npc.getGrapplingTarget()).getInventory() == plan.inventory;
+   }
+
+   private static void blocked(IsoNPC npc, boolean vehicle) {
+      long now = System.currentTimeMillis();
+      String key = "safehouse.hauler.blockedUntil";
+      if (npc.getBlackboard().getLong(key, 0L) > now) return;
+      npc.getBlackboard().set(key, now + 30000L);
+      String message = vehicle
+         ? NPCTranslation.text("IGUI_NPCFW_CorpseVehicle", "A vehicle is in the way. Can you move it?")
+         : NPCTranslation.text("IGUI_NPCFW_CorpseBlocked", "I can't move the body. Can you clear the way?");
+      DebugLog.log("[NPCFW] Corpse blocked: " + message);
+      npc.Say(message);
+   }
+
+   private static boolean zoneOpen(IsoNPC npc, FactionBase.CorpseZone zone) {
+      IsoGridSquare tile = IsoWorld.instance.currentCell.getGridSquare(zone.x, zone.y, zone.z);
+      boolean car = tile != null && tile.getVehicleContainer() != null;
+      if (!car && NavGrid.isWalkable(tile)) return true;
+      blocked(npc, car);
+      return false;
+   }
+
+   private static boolean readyToDrop(IsoNPC npc, CorpsePlan plan) {
+      if (NavGrid.levelOf(npc) != plan.zone.z) return false;
+      float x = plan.zone.x + 0.5F, y = plan.zone.y + 0.5F;
+      if (plan.aligning) {
+         return NPCMoveTargets.distanceSq(npc.getX(), npc.getY(), plan.zoneTask.targetX, plan.zoneTask.targetY) < 0.04F;
+      }
+      if (NPCMoveTargets.distanceSq(npc.getX(), npc.getY(), x, y) > 0.04F) return false;
+      // BwdDrag trails the actor. Take one short step beyond the centre if clear.
+      IsoZombie body = (IsoZombie)npc.getGrapplingTarget();
+      float dx = npc.getX() - body.getX(), dy = npc.getY() - body.getY();
+      float length = (float)Math.hypot(dx, dy);
+      if (length < 0.3F) return true;
+      float tx = x + dx / length * 0.75F, ty = y + dy / length * 0.75F;
+      if (!npc.canStandAt(tx, ty, plan.zone.z) || NavGrid.lineBlocked(x, y, tx, ty, plan.zone.z)) return true;
+      npc.getTaskRunner().reset(npc);
+      plan.aligning = true;
+      queueDrag(npc, plan, tx, ty);
+      return false;
+   }
+
+   private static boolean continueDrag(IsoNPC npc, CorpsePlan plan, long now) {
+      boolean reachedDetour = plan.detouring && NPCMoveTargets.distanceSq(npc.getX(), npc.getY(),
+         plan.zoneTask.targetX, plan.zoneTask.targetY) < 0.16F;
+      if (!reachedDetour && hasRunnableTask(npc)) {
+         if (NPCMoveTargets.distanceSq(npc.getX(), npc.getY(), plan.lastX, plan.lastY) > 0.16F) {
+            plan.lastProgress = now;
+            plan.lastX = npc.getX();
+            plan.lastY = npc.getY();
+         }
+         if (now - plan.lastProgress < 5000L) return true;
+      }
+      npc.getTaskRunner().reset(npc);
+      if (reachedDetour) {
+         plan.detouring = false;
+         return queueCorpseZoneMove(npc, plan);
+      }
+      if (plan.aligning || !zoneOpen(npc, plan.zone)) return false;
+      // ponytail: two lateral retries. Leave longer routes to MoveToSmart.
+      float dx = plan.zone.x + 0.5F - npc.getX(), dy = plan.zone.y + 0.5F - npc.getY();
+      float len = (float)Math.hypot(dx, dy);
+      while (len > 0 && plan.detours < 2 && NavGrid.levelOf(npc) == plan.zone.z) {
+         float offset = plan.detours++ == 0 ? 4F : -4F;
+         float x = npc.getX() - dy / len * offset, y = npc.getY() + dx / len * offset;
+         if (!npc.canStandAt(x, y, plan.zone.z) || NavGrid.lineBlocked(npc.getX(), npc.getY(), x, y, plan.zone.z)) continue;
+         plan.detouring = true;
+         return queueDrag(npc, plan, x, y);
+      }
+      return false;
+   }
+
+   private static boolean queueCorpseZoneMove(IsoNPC npc, CorpsePlan plan) {
+      return zoneOpen(npc, plan.zone) && queueDrag(npc, plan, plan.zone.x + 0.5F, plan.zone.y + 0.5F);
+   }
+
+   private static boolean queueDrag(IsoNPC var0, CorpsePlan var1, float x, float y) {
       if (var0 != null && var1 != null && var1.zone != null) {
-         NPCTask var2 = new NPCTask("MoveToSmart", var1.zone.x + 0.5F, var1.zone.y + 0.5F, var1.zone.z);
+         var1.lastProgress = System.currentTimeMillis();
+         var1.lastX = var0.getX();
+         var1.lastY = var0.getY();
+         DebugLog.log("[NPCFW] Corpse drag from " + var1.lastX + "," + var1.lastY + " to " + x + "," + y);
+         NPCTask var2 = NPCMoveTargets.markPreciseArrival(new NPCTask("MoveToSmart", x, y, var1.zone.z));
          var2.setExtra("source", "SafehouseHauler");
          NPCMoveTargets.markWalkOnly(var2);
+         var2.setExtra("corpseHaul", true);
          var0.getTaskRunner().addTask(var0, var2);
          var1.zoneTask = var2;
          var1.moveAttempts++;
@@ -692,7 +798,7 @@ public final class SafehouseHaulerJob {
       var1.grabRangeEnteredAtMs = 0L;
       var1.actionQueued = false;
       var1.actionStartedAtMs = 0L;
-      if (var1.moveAttempts < 2 && queueCorpseApproach(var0, var1)) {
+      if (var1.moveAttempts < 4 && queueCorpseApproach(var0, var1)) {
          setTask(var0, "HAULING_CORPSE_FETCH");
          return true;
       } else {
@@ -705,7 +811,7 @@ public final class SafehouseHaulerJob {
       IsoCell var5 = IsoWorld.instance != null ? IsoWorld.instance.currentCell : null;
       if (var0 != null && var4 != null && var5 != null && !SafehouseManager.getInstance().isClaimedTile(var1, var4.x, var4.y)) {
          IsoGridSquare var6 = var5.getGridSquare(var4.x, var4.y, var4.z);
-         if (var6 != null && var6.TreatAsSolidFloor()) {
+         if (var6 != null && var2 >= scans(var1).nextCorpseScanMs && zoneOpen(var0, var4)) {
             SafehouseHaulerJob.CorpsePlan var7 = null;
             float var8 = Float.MAX_VALUE;
             int var9 = Math.min(var1.minZ, var1.maxZ);
@@ -733,7 +839,7 @@ public final class SafehouseHaulerJob {
                                  if (var24 != null && var24.getDeadBodys() != null) {
                                     for (IsoDeadBody var26 : var24.getDeadBodys()) {
                                        if (isHaulableCorpse(var26)
-                                          && !isFailureCooling(corpseFailureKey(var26), var2)
+                                          && !isFailureCooling(corpseFailureKey(var26.getContainer()), var2)
                                           && !atCorpseZone(var26, var4)
                                           && !isCorpseReservedByOther(var0, var26, var2)) {
                                           float var27 = NPCMoveTargets.distanceSq(var0.getX(), var0.getY(), var26.getX(), var26.getY());
@@ -850,7 +956,12 @@ public final class SafehouseHaulerJob {
       var0.getBlackboard().remove("safehouse.hauler.corpsePlan");
       stopCorpseMovement(var0);
       var0.getBlackboard().set("safehouse.hauler.cooldown", 4.0F);
-      DebugLog.log("[NPCFW] Hauler corpse plan abandoned (" + var2 + ")");
+      DebugLog.log("[NPCFW] Hauler corpse plan abandoned (" + var2 + ") phase=" + var1.phase + " at " + var0.getX() + "," + var0.getY());
+      if (var2.contains("move") || var2.contains("pickup")) {
+         float x = var1.zoneTask == null ? var1.corpse.getX() : var1.zone.x + 0.5F;
+         float y = var1.zoneTask == null ? var1.corpse.getY() : var1.zone.y + 0.5F;
+         blocked(var0, VehicleAccess.lineIntersectsVehicle(var0.getX(), var0.getY(), x, y, NavGrid.levelOf(var0), null));
+      }
    }
 
    private static void cancelCorpsePlan(IsoNPC var0, boolean var1) {
@@ -2195,9 +2306,9 @@ public final class SafehouseHaulerJob {
    }
 
    private static void rememberCorpseFailure(SafehouseHaulerJob.CorpsePlan var0, long var1) {
-      String var3 = var0 != null ? corpseFailureKey(var0.corpse) : null;
+      String var3 = var0 != null ? corpseFailureKey(var0.inventory) : null;
       if (var3 != null) {
-         FAILURE_COOLDOWNS.put(var3, var1 + 3000L);
+         FAILURE_COOLDOWNS.put(var3, var1 + CORPSE_FAILURE_COOLDOWN_MS);
       }
    }
 
@@ -2260,7 +2371,7 @@ public final class SafehouseHaulerJob {
       return var0 == null ? "null" : safeLower(var0.getFullType()) + ":" + System.identityHashCode(var0);
    }
 
-   private static String corpseFailureKey(IsoDeadBody var0) {
+   private static String corpseFailureKey(ItemContainer var0) {
       return var0 != null ? "corpse:" + System.identityHashCode(var0) : null;
    }
 
@@ -2527,6 +2638,12 @@ public final class SafehouseHaulerJob {
 
    private static final class CorpsePlan {
       final IsoDeadBody corpse;
+      // B42 moves this container from body to grapple proxy and back to a new body.
+      final ItemContainer inventory;
+      boolean detouring, aligning;
+      int detours, triedGrips;
+      long lastProgress;
+      float lastX, lastY;
       final FactionBase.CorpseZone zone;
       SafehouseHaulerJob.CorpsePhase phase = SafehouseHaulerJob.CorpsePhase.APPROACH;
       NPCTask approachTask;
@@ -2539,6 +2656,7 @@ public final class SafehouseHaulerJob {
 
       CorpsePlan(IsoDeadBody var1, FactionBase.CorpseZone var2) {
          this.corpse = var1;
+         this.inventory = var1.getContainer();
          this.zone = new FactionBase.CorpseZone(var2.x, var2.y, var2.z);
       }
 
@@ -2551,9 +2669,10 @@ public final class SafehouseHaulerJob {
             || var2.corpseZone.z != this.zone.z) {
             return false;
          } else {
+            if (phase == CorpsePhase.GRAB && actionQueued) return true;
             return this.phase != SafehouseHaulerJob.CorpsePhase.APPROACH && this.phase != SafehouseHaulerJob.CorpsePhase.GRAB
-               ? this.phase == SafehouseHaulerJob.CorpsePhase.DROP || var1.isDraggingCorpse()
-               : var1.isDraggingCorpse() || SafehouseHaulerJob.isCorpseInsideSafehouse(var2, this.corpse) && SafehouseHaulerJob.isHaulableCorpse(this.corpse);
+               ? this.phase == CorpsePhase.DROP || draggingOwnBody(var1, this)
+               : SafehouseHaulerJob.isCorpseInsideSafehouse(var2, this.corpse) && SafehouseHaulerJob.isHaulableCorpse(this.corpse);
          }
       }
    }

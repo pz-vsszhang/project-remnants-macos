@@ -77,14 +77,13 @@ function NPCFW_corpseActionStatus(character)
     local state = states[character]
     if not state then return "none" end
     if state.status ~= "running" then return state.status end
+    -- The grab action ends before BwdDrag starts. Java bounds this transition.
     if state.kind == "grab" and character:isDraggingCorpse()
             and not hasCorpseAction(character) then
         state.status = "complete"
     elseif state.kind == "drop" and not character:isDraggingCorpse()
             and not hasCorpseAction(character) then
         state.status = "complete"
-    elseif state.kind == "grab" and not hasCorpseAction(character) then
-        state.status = "failed"
     end
     return state.status
 end

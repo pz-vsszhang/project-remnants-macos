@@ -661,7 +661,8 @@ public final class NavMover {
             }
 
             var1.set(var4, var8 + 1);
-            if (var8 + 1 < 24) {
+            // A normal backward corpse drag advances only ~0.3 tiles per 24 ticks.
+            if (var8 + 1 < (var0.isDraggingCorpse() ? 72 : 24)) {
                return false;
             } else {
                float var11 = (float)Math.sqrt((var0.getX() - var9) * (var0.getX() - var9) + (var0.getY() - var10) * (var0.getY() - var10));

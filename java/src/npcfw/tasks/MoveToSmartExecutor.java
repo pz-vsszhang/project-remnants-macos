@@ -128,7 +128,7 @@ public class MoveToSmartExecutor implements NPCTaskExecutor {
       this.stop(var1);
       this.clearRoute(var1);
       DebugLog.log("[NPCFW] MoveToSmart route failure (" + var3 + ") to " + var2.targetX + "," + var2.targetY + "," + targetZ(var2) + sourceSuffix(var2));
-      if (var1 instanceof IsoNPC) {
+      if (var1 instanceof IsoNPC && !Boolean.TRUE.equals(var2.getExtra("corpseHaul"))) {
          GibberishBridge.emit((IsoNPC)var1, "Pathfinding|Cannot find a route to the destination");
       }
 
