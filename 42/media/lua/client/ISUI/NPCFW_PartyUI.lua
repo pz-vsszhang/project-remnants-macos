@@ -1700,7 +1700,36 @@ function NPCFW_PartyUI.RefreshNow(forceLayout)
     end
 end
 
+-- Vanilla stores one death panel per player slot, without a character ID.
+local pendingDeath
+
+local function clearTransferredDeath()
+    if not pendingDeath then return end
+    local current = getSpecificPlayer(0)
+    if current ~= pendingDeath.successor or not isLivingCharacter(current)
+            or isLivingCharacter(pendingDeath.deceased) then
+        pendingDeath = nil
+        return
+    end
+    local panels = ISPostDeathUI and ISPostDeathUI.instance
+    local panel = panels and panels[0]
+    if panel then
+        pendingDeath = nil
+        pcall(function()
+            panel:setVisible(false)
+            panel:removeFromUIManager()
+            panels[0] = nil
+        end)
+    end
+end
+
+local function transferredDeath(deceased, successor)
+    pendingDeath = { deceased = deceased, successor = successor, ticks = 120 }
+    clearTransferredDeath()
+end
+
 function NPCFW_PartyUI.OnGameStart()
+    pendingDeath = nil
     if isServer() then return end
 
     local ticksToWait = 100
@@ -1728,17 +1757,18 @@ local function tryReturnToOriginalAfterDeath(player)
     end
 
     local okUnpossess = pcall(function() npcfwUnpossess() end)
-    if not okUnpossess then return false end
+    if not okUnpossess or getSpecificPlayer(0) ~= original then return false end
 
     NPCFW_PartyUI.ClearSelection()
     if NPCFW_RebindUI then pcall(function() NPCFW_RebindUI(0) end) end
     NPCFW_PartyUI.RefreshNow()
-    NPCFW_PartyUI.StartDeathScreenSuppression()
+    transferredDeath(player, original)
     return true
 end
 
 function NPCFW_PartyUI.OnPlayerDeath(player)
     if player ~= getSpecificPlayer(0) then return end
+    pendingDeath = nil
     -- Transfer control before vanilla opens the death screen.
     if tryReturnToOriginalAfterDeath(player) then
         return
@@ -1766,7 +1796,7 @@ function NPCFW_PartyUI.OnPlayerDeath(player)
             NPCFW_PartyUI.RefreshNow()
 
             -- The death panel may appear a few ticks late.
-            NPCFW_PartyUI.StartDeathScreenSuppression()
+            transferredDeath(player, successor)
 
             return
         end
@@ -1778,27 +1808,6 @@ function NPCFW_PartyUI.OnPlayerDeath(player)
     for _, chatBtn in pairs(NPCFW_PartyUI.chatButtons) do
         chatBtn:setVisible(false)
     end
-end
-
-NPCFW_PartyUI.deathSuppressTicks = 0
-
-local function tearDownDeathUI()
-    if not ISPostDeathUI or not ISPostDeathUI.instance then return end
-    for idx, panel in pairs(ISPostDeathUI.instance) do
-        if panel and type(panel) == "table" then
-            pcall(function()
-                panel:setVisible(false)
-                panel:removeFromUIManager()
-            end)
-            ISPostDeathUI.instance[idx] = nil
-        end
-    end
-end
-
-function NPCFW_PartyUI.StartDeathScreenSuppression()
-    -- Long enough for delayed death UI, short enough not to mask a later death.
-    NPCFW_PartyUI.deathSuppressTicks = 120
-    tearDownDeathUI()
 end
 
 function NPCFW_PartyUI.OnTickSuppressDeath()
@@ -1815,18 +1824,14 @@ function NPCFW_PartyUI.OnTickSuppressDeath()
         if ok and info and info.charScreen and info.charScreen.char == controlled then
             NPCFW_PartyUI.ClearSelection()
             NPCFW_PartyUI.RefreshNow()
-            if displayedWasDead then NPCFW_PartyUI.StartDeathScreenSuppression() end
+            if displayedWasDead then transferredDeath(displayed, controlled) end
         end
     end
-    if NPCFW_PartyUI.deathSuppressTicks <= 0 then return end
-    NPCFW_PartyUI.deathSuppressTicks = NPCFW_PartyUI.deathSuppressTicks - 1
-    tearDownDeathUI()
-
-    pcall(function()
-        if MainScreen and MainScreen.instance and MainScreen.instance:isVisible() then
-            MainScreen.instance:setVisible(false)
-        end
-    end)
+    if pendingDeath then
+        pendingDeath.ticks = pendingDeath.ticks - 1
+        clearTransferredDeath()
+        if pendingDeath and pendingDeath.ticks <= 0 then pendingDeath = nil end
+    end
 end
 
 function NPCFW_PartyUI.OnResolutionChange(oldW, oldH, newW, newH)
