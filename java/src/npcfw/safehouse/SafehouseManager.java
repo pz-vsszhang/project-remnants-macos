@@ -2,8 +2,11 @@ package npcfw.safehouse;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -52,6 +55,11 @@ public final class SafehouseManager {
    private static final int MIN_SAFEHOUSE_Z = -32;
    private static final long FLOOR_STATS_REFRESH_MS = 2000L;
    private FactionBase playerBase;
+   private boolean saveBlocked = true;
+
+   public boolean isSaveBlocked() {
+      return saveBlocked;
+   }
    private Function<String, NPCData> editorMembers;
    private boolean editorDirty;
    private final SortedMap<String, FactionBase> factionBases = new TreeMap<>();
@@ -82,6 +90,7 @@ public final class SafehouseManager {
    }
 
    public void reset() {
+      saveBlocked = true;
       if (this.editorMembers == null) {
          SafehouseSocialSystem.reset();
       }
@@ -183,6 +192,7 @@ public final class SafehouseManager {
             this.playerBase = var3;
             this.factionBases.clear();
             this.factionBases.putAll(var5);
+            saveBlocked = false;
             if (this.editorMembers == null) {
                SafehouseSocialSystem.reset();
             }
@@ -1270,86 +1280,76 @@ public final class SafehouseManager {
       }
    }
 
-   public void save() {
-      if (this.editorMembers != null) {
-         this.editorDirty = true;
-      } else if (!OmniRuntime.saveIfActive()) {
-         try {
-            File var1 = ZomboidFileSystem.instance.getFileInCurrentSave("NPCFW_Safehouses.bin");
+   private static Path savePath() {
+      return ZomboidFileSystem.instance.getFileInCurrentSave(SAVE_FILE).toPath();
+   }
 
-            try (DataOutputStream var2 = new DataOutputStream(new FileOutputStream(var1))) {
-               var2.writeInt(1314080838);
-               var2.writeInt(19);
-               var2.writeBoolean(this.playerBase != null);
-               if (this.playerBase != null) {
-                  this.playerBase.save(var2);
+   private static FactionBase readBase(Path path) throws IOException {
+      try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(path)))) {
+         if (in.readInt() != SAVE_MAGIC) throw new IOException("Invalid safehouse header");
+         int version = in.readInt();
+         if (version < 1 || version > SAVE_VERSION) throw new IOException("Unsupported safehouse version " + version);
+         int present = in.readUnsignedByte();
+         if (present > 1) throw new IOException("Invalid safehouse flag");
+         FactionBase base = present == 1 ? FactionBase.load(in, version) : null;
+         if (in.read() != -1) throw new IOException("Trailing safehouse data");
+         return base;
+      }
+   }
+
+   public void save() {
+      if (editorMembers != null) {
+         editorDirty = true;
+         return;
+      }
+      if (saveBlocked || OmniRuntime.saveIfActive()) return;
+      try {
+         Path file = savePath();
+         Path staged = Files.createTempFile(file.getParent(), SAVE_FILE, ".tmp");
+         try {
+            try (FileOutputStream stream = new FileOutputStream(staged.toFile());
+                 DataOutputStream out = new DataOutputStream(new BufferedOutputStream(stream))) {
+               out.writeInt(SAVE_MAGIC);
+               out.writeInt(SAVE_VERSION);
+               out.writeBoolean(playerBase != null);
+               if (playerBase != null) playerBase.save(out);
+               out.flush();
+               stream.getFD().sync();
+            }
+            readBase(staged);
+            if (!Files.notExists(file)) {
+               Path copy = Files.createTempFile(file.getParent(), SAVE_FILE, ".tmp");
+               try {
+                  Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+                  readBase(copy);
+                  Files.move(copy, file.resolveSibling(SAVE_FILE + ".bak"), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+               } finally {
+                  Files.deleteIfExists(copy);
                }
             }
-         } catch (Exception var7) {
-            DebugLog.log("[NPCFW] Safehouse save error: " + var7.getMessage());
+            Files.move(staged, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+         } finally {
+            Files.deleteIfExists(staged);
          }
+      } catch (Exception failure) {
+         DebugLog.log("[NPCFW] Safehouse save error: " + failure);
       }
    }
 
    public void load() {
-      if (this.editorMembers == null) {
-         SafehouseSocialSystem.reset();
-      }
-
-      if (this.editorMembers == null) {
-         SafehouseSleepSystem.reset();
-      }
-
+      saveBlocked = true;
       try {
-         File var1 = ZomboidFileSystem.instance.getFileInCurrentSave("NPCFW_Safehouses.bin");
-         if (!var1.exists()) {
-            this.reset();
-         } else {
-            boolean var2 = false;
-            DataInputStream var3 = new DataInputStream(new FileInputStream(var1));
-
-            label82: {
-               try {
-                  int var4 = var3.readInt();
-                  if (var4 != 1314080838) {
-                     this.reset();
-                     break label82;
-                  }
-
-                  int var5 = var3.readInt();
-                  boolean var6 = var3.readBoolean();
-                  this.playerBase = var6 ? FactionBase.load(var3, var5) : null;
-                  var2 = this.normalizeBaseAreas(this.playerBase);
-                  if (var5 > 19) {
-                     DebugLog.log("[NPCFW] Safehouse save is newer than this framework: " + var5);
-                  }
-               } catch (Throwable var8) {
-                  try {
-                     var3.close();
-                  } catch (Throwable var7) {
-                     var8.addSuppressed(var7);
-                  }
-
-                  throw var8;
-               }
-
-               var3.close();
-               if (var2) {
-                  this.save();
-               }
-
-               if (this.playerBase != null) {
-                  DebugLog.log("[NPCFW] Loaded player safehouse: " + summaryLine(this.playerBase));
-               }
-
-               return;
-            }
-
-            var3.close();
-         }
-      } catch (Exception var9) {
-         this.reset();
-         DebugLog.log("[NPCFW] Safehouse load error: " + var9.getMessage());
+         Path file = savePath();
+         FactionBase decoded = Files.notExists(file) ? null : readBase(file);
+         boolean normalized = normalizeBaseAreas(decoded);
+         reset();
+         playerBase = decoded;
+         saveBlocked = false;
+         if (normalized) save();
+         if (playerBase != null) DebugLog.log("[NPCFW] Loaded player safehouse: " + summaryLine(playerBase));
+      } catch (Exception failure) {
+         saveBlocked = true;
+         DebugLog.log("[NPCFW] Safehouse writes blocked until clean reload: " + failure);
       }
    }
 

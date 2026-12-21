@@ -159,6 +159,7 @@ public final class OmniRuntime implements MetaSimulation.Environment {
          if (var25 != null || enabled) {
             if (var25 == null) {
                SafehouseManager.getInstance().load();
+               if (SafehouseManager.getInstance().isSaveBlocked()) throw new IOException("Unsafe legacy safehouse import");
                NPCManager.getInstance().load();
                if (NPCManager.getInstance().isSaveBlocked()) throw new IOException("Unsafe legacy NPC import");
                world = new WorldState();

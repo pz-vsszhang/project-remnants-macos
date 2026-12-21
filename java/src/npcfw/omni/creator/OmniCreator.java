@@ -1678,7 +1678,7 @@ public final class OmniCreator {
       } else {
          installFaction(var0);
          save();
-         NPCManager.getInstance().save();
+         if (!NPCManager.getInstance().trySave()) throw new IOException("NPC save failed during import");
          RemoteWorldAccess.prepareSave();
          ChunkSaveWorker.instance.SaveNow();
          GameWindow.save(true);

@@ -989,7 +989,11 @@ public class NPCManager {
    }
 
    public void save() {
-      if (saveBlocked) return;
+      trySave();
+   }
+
+   public boolean trySave() {
+      if (saveBlocked) return false;
       if (!OmniRuntime.saveIfActive()) {
          try {
             SafehouseSocialSystem.prepareForSave();
@@ -1021,13 +1025,16 @@ public class NPCManager {
                }
             }
 
-            if (saveBlocked) return;
+            if (saveBlocked) return false;
             NPCSaveFile.write(savePath(), var1, var2);
             DebugLog.log("[NPCFW] Saved " + var2.size() + " NPCs." + (!var1.isEmpty() ? " Restore control=" + var1 : ""));
+            return true;
          } catch (Exception var9) {
             DebugLog.log("[NPCFW] Save error: " + var9.getMessage());
+            return false;
          }
       }
+      return OmniRuntime.canTransact();
    }
 
    private void updateAllSurvivalTimes() {

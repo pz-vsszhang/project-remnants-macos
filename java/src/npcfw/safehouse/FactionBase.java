@@ -105,6 +105,12 @@ public final class FactionBase {
       }
    }
 
+   private static int readCount(DataInputStream in) throws IOException {
+      int count = in.readInt();
+      if (count < 0) throw new IOException("Negative safehouse entry count");
+      return count;
+   }
+
    public static FactionBase load(DataInputStream var0, int var1) throws IOException {
       FactionBase var2 = new FactionBase();
       var2.baseId = emptyToNull(var0.readUTF());
@@ -128,7 +134,7 @@ public final class FactionBase {
       var2.windowCount = var0.readInt();
       var2.buildingBacked = var0.readBoolean();
       if (var1 >= 2) {
-         int var3 = Math.max(0, var0.readInt());
+         int var3 = readCount(var0);
 
          for (int var4 = 0; var4 < var3; var4++) {
             var2.areas.add(FactionBase.Area.load(var0));
@@ -136,7 +142,7 @@ public final class FactionBase {
       }
 
       if (var1 >= 3) {
-         int var5 = Math.max(0, var0.readInt());
+         int var5 = readCount(var0);
 
          for (int var10 = 0; var10 < var5; var10++) {
             var2.storageAssignments.add(FactionBase.StorageAssignment.load(var0, var1));
@@ -144,7 +150,7 @@ public final class FactionBase {
       }
 
       if (var1 >= 4) {
-         int var6 = Math.max(0, var0.readInt());
+         int var6 = readCount(var0);
 
          for (int var11 = 0; var11 < var6; var11++) {
             var2.waterSources.add(FactionBase.WaterSourceAssignment.load(var0, var1));
@@ -156,7 +162,7 @@ public final class FactionBase {
       }
 
       if (var1 >= 10) {
-         int var7 = Math.max(0, var0.readInt());
+         int var7 = readCount(var0);
 
          for (int var12 = 0; var12 < var7; var12++) {
             var2.farmingAreas.add(FactionBase.FarmingArea.load(var0, var1));
@@ -168,7 +174,7 @@ public final class FactionBase {
       }
 
       if (var1 >= 14) {
-         int var9 = Math.max(0, var0.readInt());
+         int var9 = readCount(var0);
 
          for (int var13 = 0; var13 < var9; var13++) {
             var2.bedAssignments.add(FactionBase.BedAssignment.load(var0));
