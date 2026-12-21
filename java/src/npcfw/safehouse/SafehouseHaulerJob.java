@@ -35,7 +35,6 @@ import zombie.inventory.types.HandWeapon;
 import zombie.inventory.types.Literature;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoGridSquare;
-import zombie.iso.IsoMovingObject;
 import zombie.iso.IsoWorld;
 import zombie.iso.objects.IsoDeadBody;
 import zombie.iso.objects.IsoWorldInventoryObject;
@@ -230,26 +229,17 @@ public final class SafehouseHaulerJob {
                            setIdle(var0);
                            return false;
                         } else {
-                           boolean var13 = var6 >= scans(var12).nextCorpseScanMs;
-                           var15 = var5 ? null : findCorpsePlan(var0, var12, var6);
+                           var15 = var5 ? null : findCorpsePlan(var0, var12, var6, var3);
                            if (var15 != null && reserveCorpsePlan(var0, var15, var6)) {
-                              if (var3 != null) {
-                                 var3.emptyScans = 0;
-                              }
-
                               var0.getBlackboard().set("safehouse.hauler.corpsePlan", var15);
                               var0.getTaskRunner().reset(var0);
                               setTask(var0, "HAULING_CORPSE_PICKUP");
                               return tickCorpsePlan(var0, var15, var6);
                            } else if (var3 != null) {
-                              if (var13) {
-                                 var3.emptyScans++;
-                              }
-
-                              int var18 = Math.max(1, (int)Math.ceil(corpseScanVolume(var12, Math.max(1, Math.abs(var12.maxZ - var12.minZ) + 1)) / 1500.0));
-                              if (var3.emptyScans >= var18) {
+                              String result = var3.result();
+                              if (result != null) {
                                  DIRECT_CORPSE_CLEANUPS.remove(ownerKey(var0));
-                                 DIRECT_CORPSE_RESULTS.put(ownerKey(var0), "completed: moved " + var3.moved + " corpse(s) outside");
+                                 DIRECT_CORPSE_RESULTS.put(ownerKey(var0), result);
                                  setIdle(var0);
                                  return false;
                               } else {
@@ -576,7 +566,7 @@ public final class SafehouseHaulerJob {
             String var4 = callLuaString("NPCFW_corpseActionStatus", var0);
             if ("complete".equals(var4) && !var0.isDraggingCorpse()) {
                if (var1.inventory != null && var1.inventory.getParent() instanceof IsoDeadBody
-                     && atCorpseZone((IsoDeadBody)var1.inventory.getParent(), var1.zone)) {
+                     && atCorpseZone(((IsoDeadBody)var1.inventory.getParent()).getSquare(), var1.zone)) {
                   DebugLog.log("[NPCFW] Corpse delivered at " + var1.inventory.getParent().getX() + "," + var1.inventory.getParent().getY());
                   finishCorpsePlan(var0, var1);
                } else {
@@ -806,19 +796,22 @@ public final class SafehouseHaulerJob {
       }
    }
 
-   private static SafehouseHaulerJob.CorpsePlan findCorpsePlan(IsoNPC var0, FactionBase var1, long var2) {
+   private static SafehouseHaulerJob.CorpsePlan findCorpsePlan(IsoNPC var0, FactionBase var1, long var2, DirectCorpseCleanup direct) {
       FactionBase.CorpseZone var4 = var1 != null ? var1.corpseZone : null;
       IsoCell var5 = IsoWorld.instance != null ? IsoWorld.instance.currentCell : null;
       if (var0 != null && var4 != null && var5 != null && !SafehouseManager.getInstance().isClaimedTile(var1, var4.x, var4.y)) {
+         ScanProgress progress = direct == null ? scans(var1) : direct.progress;
+         if (var2 < progress.nextCorpseScanMs) return null;
          IsoGridSquare var6 = var5.getGridSquare(var4.x, var4.y, var4.z);
-         if (var6 != null && var2 >= scans(var1).nextCorpseScanMs && zoneOpen(var0, var4)) {
+         if (direct != null ? direct.canScan(var6 != null && var6.getVehicleContainer() != null, NavGrid.isWalkable(var6))
+                            : var6 != null && zoneOpen(var0, var4)) {
             SafehouseHaulerJob.CorpsePlan var7 = null;
             float var8 = Float.MAX_VALUE;
             int var9 = Math.min(var1.minZ, var1.maxZ);
             int var10 = Math.max(var1.minZ, var1.maxZ);
             int var11 = var10 - var9 + 1;
             long var12 = corpseScanVolume(var1, var11);
-            long var14 = claimCorpseScanWindow(var1, var12, var2);
+            long var14 = claimCorpseScanWindow(var1, var12, var2, progress);
             if (var14 < 0L) {
                return null;
             } else {
@@ -831,17 +824,22 @@ public final class SafehouseHaulerJob {
                         for (int var22 = var20.minY; var22 <= var20.maxY; var22++) {
                            for (int var23 = var20.minX; var23 <= var20.maxX; var23++) {
                               if (var16++ >= var14) {
-                                 if (var18++ >= 1500) {
+                                 if (var18++ >= MAX_CORPSE_SCAN_TILES) {
                                     return var7;
                                  }
 
                                  IsoGridSquare var24 = var5.getGridSquare(var23, var22, var21);
+                                 if (direct != null && var24 == null && var5.getChunkForGridSquare(var23, var22, var21) == null) {
+                                    direct.reason = "safehouse area not loaded";
+                                    return null;
+                                 }
                                  if (var24 != null && var24.getDeadBodys() != null) {
                                     for (IsoDeadBody var26 : var24.getDeadBodys()) {
-                                       if (isHaulableCorpse(var26)
-                                          && !isFailureCooling(corpseFailureKey(var26.getContainer()), var2)
-                                          && !atCorpseZone(var26, var4)
-                                          && !isCorpseReservedByOther(var0, var26, var2)) {
+                                       if (!isHaulableCorpse(var26) || atCorpseZone(var26.getSquare(), var4)) continue;
+                                       if (isFailureCooling(corpseFailureKey(var26.getContainer()), var2)
+                                             || isCorpseReservedByOther(var0, var26, var2)) {
+                                          if (direct != null) direct.deferred = true;
+                                       } else {
                                           float var27 = NPCMoveTargets.distanceSq(var0.getX(), var0.getY(), var26.getX(), var26.getY());
                                           if (var21 != NavGrid.levelOf(var0)) {
                                              var27 += 64.0F * Math.abs(var21 - NavGrid.levelOf(var0));
@@ -861,12 +859,14 @@ public final class SafehouseHaulerJob {
                   }
                }
 
+               if (direct != null && var7 == null) direct.endSweep();
                return var7;
             }
          } else {
             return null;
          }
       } else {
+         if (direct != null) direct.reason = "corpse zone unavailable";
          return null;
       }
    }
@@ -886,10 +886,9 @@ public final class SafehouseHaulerJob {
       }
    }
 
-   private static synchronized long claimCorpseScanWindow(FactionBase var0, long var1, long var3) {
-      SafehouseHaulerJob.ScanProgress var5 = scans(var0);
+   private static synchronized long claimCorpseScanWindow(FactionBase var0, long var1, long var3, ScanProgress var5) {
       if (var1 > 0L && var3 >= var5.nextCorpseScanMs) {
-         var5.nextCorpseScanMs = var3 + 750L;
+         var5.nextCorpseScanMs = var3 + CORPSE_SCAN_STAGGER_MS;
          StringBuilder var6 = new StringBuilder().append(var0.baseId).append('|').append(var0.minZ).append(':').append(var0.maxZ);
 
          for (FactionBase.Area var8 : var0.areas) {
@@ -905,7 +904,7 @@ public final class SafehouseHaulerJob {
          }
 
          long var11 = Math.min(var5.corpseScanOffset, var1 - 1L);
-         var5.corpseScanOffset = var11 + 1500L;
+         var5.corpseScanOffset = var11 + MAX_CORPSE_SCAN_TILES;
          if (var5.corpseScanOffset >= var1) {
             var5.corpseScanOffset = 0L;
          }
@@ -929,15 +928,16 @@ public final class SafehouseHaulerJob {
       return var2 != null && SafehouseManager.getInstance().isClaimedTile(var0, var2.getX(), var2.getY());
    }
 
-   private static boolean atCorpseZone(IsoMovingObject var0, FactionBase.CorpseZone var1) {
-      IsoGridSquare var2 = var0 != null ? var0.getSquare() : null;
-      return var2 != null && var1 != null && Math.abs(var2.getX() - var1.x) <= 1 && Math.abs(var2.getY() - var1.y) <= 1 && var2.getZ() == var1.z;
+   static boolean atCorpseZone(IsoGridSquare tile, FactionBase.CorpseZone zone) {
+      return tile != null && zone != null && tile.getX() == zone.x && tile.getY() == zone.y && tile.getZ() == zone.z;
    }
 
    private static void finishCorpsePlan(IsoNPC var0, SafehouseHaulerJob.CorpsePlan var1) {
       SafehouseHaulerJob.DirectCorpseCleanup var2 = DIRECT_CORPSE_CLEANUPS.get(ownerKey(var0));
       if (var2 != null) {
          var2.moved++;
+         var2.progress.corpseScanOffset = 0;
+         var2.deferred = false;
       }
 
       clearCorpseReleaseRecovery(var0);
@@ -951,6 +951,8 @@ public final class SafehouseHaulerJob {
    private static void abandonCorpsePlan(IsoNPC var0, SafehouseHaulerJob.CorpsePlan var1, String var2) {
       callLuaBoolean("NPCFW_cancelCorpseActions", var0, Boolean.TRUE);
       beginCorpseReleaseRecovery(var0);
+      DirectCorpseCleanup direct = DIRECT_CORPSE_CLEANUPS.remove(ownerKey(var0));
+      if (direct != null) DIRECT_CORPSE_RESULTS.put(ownerKey(var0), direct.blocked(var2));
       rememberCorpseFailure(var1, System.currentTimeMillis());
       releaseCorpseReservation(var0, var1);
       var0.getBlackboard().remove("safehouse.hauler.corpsePlan");
@@ -2677,9 +2679,33 @@ public final class SafehouseHaulerJob {
       }
    }
 
-   private static final class DirectCorpseCleanup {
+   static final class DirectCorpseCleanup {
+      // Other haulers can advance the shared cursor without this order inspecting those tiles.
+      final ScanProgress progress = new ScanProgress();
       int moved;
+      boolean deferred;
       int emptyScans;
+      String reason;
+
+      String result() {
+         if (reason != null) return blocked(reason);
+         return emptyScans > 0 ? "completed: moved " + moved + " corpse(s) outside" : null;
+      }
+
+      String blocked(String reason) {
+         return "partial: moved " + moved + " corpse(s) outside; blocked: " + reason;
+      }
+
+      boolean canScan(boolean vehicle, boolean walkable) {
+         if (!vehicle && walkable) return true;
+         reason = vehicle ? "vehicle in corpse zone" : "corpse zone inaccessible";
+         return false;
+      }
+
+      void endSweep() {
+         if (!deferred) emptyScans++;
+         deferred = false;
+      }
 
       DirectCorpseCleanup(int var1) {
          this.moved = Math.max(0, var1);

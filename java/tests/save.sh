@@ -14,9 +14,9 @@ echo "c8cd5c140b586af0d9e4066de856535f7eae446458885bee245ed65bdb5c3567  $base" |
 work=$(mktemp -d /private/tmp/npcfw-save.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-for test in LegacyFixture SaveRegression; do
+for test in LegacyFixture SaveRegression npcfw.safehouse.CorpseCleanupRegression; do
     jar=$agent
     if [ "$test" = LegacyFixture ]; then jar=$base; fi
-    "$java" -jar "$ecj" -proc:none -21 -classpath "$jar:$pz" -d . "$root/java/tests/$test.java"
-    "$java" -Duser.home="$work" -cp ".:$jar:$pz" "$test"
+    "$java" -jar "$ecj" -proc:none -21 -classpath "$jar:$pz" -d . "$root/java/tests/${test##*.}.java"
+    "$java" -ea:npcfw.safehouse.CorpseCleanupRegression -Duser.home="$work" -cp ".:$jar:$pz" "$test"
 done
