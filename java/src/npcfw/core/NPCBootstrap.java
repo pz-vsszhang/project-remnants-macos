@@ -3482,6 +3482,16 @@ public class NPCBootstrap {
       return var1 instanceof IsoPlayer && NPCTraitCompatibility.initializeSomewhatTraitsCharacter((IsoPlayer)var1, var2);
    }
 
+   public Object npcfwPartyHaul(Object actor, String op, KahluaTable data) {
+      if (!(actor instanceof IsoNPC) || data == null) return "invalid";
+      try {
+         return PartyHaul.command((IsoNPC)actor, op, data);
+      } catch (RuntimeException ex) {
+         System.out.println("[NPCFW] Haul " + op + " failed: " + ex);
+         return "invalid";
+      }
+   }
+
    public String npcfwBeginPartyCommand(Object var1, String var2) {
       try {
          return var1 instanceof IsoPlayer ? PartyCommandCoordinator.begin((IsoPlayer)var1, var2) : "invalid";

@@ -40,7 +40,14 @@ public final class PartyCommandCoordinator {
    }
 
    public static synchronized String begin(IsoPlayer var0, String var1, IsoPlayer var2) {
-      PartyCommandCoordinator.Command var3 = PartyCommandCoordinator.Command.fromId(var1);
+      return begin(var0, var1, var2, Command.fromId(var1));
+   }
+
+   static String beginHaul(IsoNPC npc) {
+      return begin(npc, "haul", null, Command.HAUL);
+   }
+
+   private static String begin(IsoPlayer var0, String var1, IsoPlayer var2, Command var3) {
       if (var3 == null) {
          return "invalid";
       } else if (!isLiving(var0)) {
@@ -99,6 +106,8 @@ public final class PartyCommandCoordinator {
       PartyCommandCoordinator.State var3 = ACTIVE.get(var0);
       if (var3 == null) {
          return false;
+      } else if (var3.command == Command.HAUL) {
+         return PartyHaul.current.tick(var1, var2);
       } else if (var3.command == PartyCommandCoordinator.Command.BREAK) {
          if (PartyBreakController.tick(var0, var2)) {
             setTask(var0, var3.command);
@@ -176,6 +185,7 @@ public final class PartyCommandCoordinator {
       }
 
       ACTIVE.clear();
+      PartyHaul.current = null;
       PartyBreakController.reset();
       PartyBuildingLootController.reset();
    }
@@ -183,7 +193,7 @@ public final class PartyCommandCoordinator {
    private static void pauseJobs(IsoPlayer var0, PartyCommandCoordinator.Command var1) {
       if (var0 instanceof IsoNPC) {
          IsoNPC var2 = (IsoNPC)var0;
-         String var3 = var1 == PartyCommandCoordinator.Command.BREAK ? "BREAK" : (var1 == PartyCommandCoordinator.Command.LOOT ? "LOOT" : "RELOAD");
+         String var3 = var1.name();
          SafehouseLumberjackJob.pauseForExternalAction(var2, "LUMBERJACK_PAUSED_" + var3);
          SafehouseFarmCareJob.pauseForExternalAction(var2, "FARM_CARE_PAUSED_" + var3);
          SafehouseFarmProductionJob.pauseForExternalAction(var2, "FARM_PRODUCTION_PAUSED_" + var3);
@@ -195,6 +205,10 @@ public final class PartyCommandCoordinator {
    private static void finish(IsoPlayer var0, PartyCommandCoordinator.State var1, boolean var2, boolean var3) {
       if (var0 != null && var1 != null) {
          ACTIVE.remove(var0);
+         if (var1.command == Command.HAUL) {
+            PartyHaul.current.close();
+            return;
+         }
          if (var1.command == PartyCommandCoordinator.Command.BREAK) {
             PartyBreakController.cancel(var0, var3);
          } else if (var1.command == PartyCommandCoordinator.Command.LOOT) {
@@ -258,7 +272,7 @@ public final class PartyCommandCoordinator {
    private static enum Command {
       BREAK("break"),
       RELOAD("reload"),
-      LOOT("loot");
+      LOOT("loot"), HAUL("haul");
 
       final String id;
 

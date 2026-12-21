@@ -17,6 +17,7 @@ require "NPCFW_CookRequestUI"
 require "NPCFW_SleepActions"
 require "NPCFW_Gibberish"
 require "NPCFW_PartyCommands"
+require "NPCFW_Haul"
 require "NPCFW_LLM"
 require "TimedActions/ISMedicalCheckAction"
 require "XpSystem/ISUI/ISHealthPanel"
@@ -894,6 +895,7 @@ local function addOrderMenu(context, player, npc)
     context:addOption(getText("ContextMenu_Medical_Check") .. ": " .. name, player, NPCFW_StartMedicalCheck, npc)
 
     if isRecruited then
+        NPCFW_Haul.menu(context, player, npc)
         if NPCFW_PartyCommands.IsLooting(npc) then
             local stop = context:addOption(getText("IGUI_NPCFW_ContextMenu_StopLooting") .. name,
                 player, NPCFW_PartyCommands.StopLootingOne, npc)
@@ -954,6 +956,7 @@ local function onPreFillWorldObjectContextMenu(playerIndex, context, worldObject
     local player = getSpecificPlayer(playerIndex)
     if not player then return end
 
+    NPCFW_Haul.containers(context, player, getReferenceSquare(worldObjects))
     addSafehouseMenu(context, player, getReferenceSquare(worldObjects), worldObjects)
 end
 

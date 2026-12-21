@@ -1577,4 +1577,9 @@ function Selection.Render()
     end
 end
 
+Selection.pickTile = pickTile
+Selection.normalizeBounds = normalizeBounds
+Selection.highlightArea = highlightArea
+Selection.isLeftButtonDown = isLeftButtonDown
+
 Events.OnRenderTick.Add(Selection.Render)

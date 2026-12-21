@@ -383,7 +383,7 @@ public class NPCItemTransferExecutor implements NPCTaskExecutor {
                      return this.invalid(var2, "TransferOutOfReach", "I cannot reach that item or container from here.");
                   } else {
                      for (InventoryItem var8 : var6) {
-                        if (var8 != null && var8.getContainer() == var1.getInventory()) {
+                        if (var8 != null && carried(var1, var2, var8)) {
                            if (isProtectedEquippedItem(var1, var8)) {
                               return this.invalid(var2, "Equipped", "I cannot transfer equipment I am wearing or using.");
                            }
@@ -432,8 +432,7 @@ public class NPCItemTransferExecutor implements NPCTaskExecutor {
                return false;
             } else {
                IsoGridSquare var12 = this.floorSquare(var2);
-               return var3.getContainer() == var1.getInventory()
-                  && var1.getInventory().contains(var3)
+               return carried(var1, var2, var3)
                   && validAmount(var3, this.amount(var2))
                   && !isProtectedEquippedItem(var1, var3)
                   && canPlaceOnFloor(var1, var12, var3);
@@ -444,7 +443,29 @@ public class NPCItemTransferExecutor implements NPCTaskExecutor {
       }
    }
 
+   private static boolean carried(IsoPlayer actor, NPCTask task, InventoryItem item) {
+      if (item.getContainer() == actor.getInventory()) return actor.getInventory().contains(item);
+      return task.getExtra("haul.cargo") == item && item.getContainer() != null
+         && item.getContainer().isRemoveItemAllowed(item)
+         && actor.getInventory().getItemWithIDRecursiv(item.getID()) == item;
+   }
+
    private boolean performTransfer(IsoPlayer actor, NPCTask task) {
+      // Native transfers expect main inventory. Stage only the exact job item at commit time.
+      if (task.getExtra("haul.cargo") instanceof InventoryItem && task.getExtra("haul.cargo") == this.item(task)) {
+         InventoryItem item = this.item(task);
+         ItemContainer from = item.getContainer();
+         if (from != actor.getInventory()) {
+            if (!carried(actor, task, item)) return false;
+            actor.getInventory().AddItem(item);
+            try {
+               return transfer(actor, task);
+            } finally {
+               if (item.getContainer() == actor.getInventory() && item.getWorldItem() == null) from.AddItem(item);
+               from.setDrawDirty(true);
+            }
+         }
+      }
       if (!Boolean.TRUE.equals(task.getExtra("loot.pack"))) return transfer(actor, task);
       List<InventoryItem> batch = this.items(task);
       LootPacking plan = LootPacking.plan(actor, batch, this.amount(task));
