@@ -30,6 +30,7 @@ final class PartyHaul {
     private final ArrayList<IsoGridSquare> floors = new ArrayList<>();
     private int scanned, delivered, skipped, trips, total;
     private boolean unloading, moved;
+    private int retries;
     private NPCTask action;
     private IsoGridSquare floor;
     private String paused, result;
@@ -251,6 +252,7 @@ final class PartyHaul {
 
     private String pause(String reason) {
         stop();
+        retries = 0;
         paused = reason;
         npc.Say(NPCTranslation.text("IGUI_Haul_"+reason,reason));
         return reason;
@@ -274,8 +276,14 @@ final class PartyHaul {
         npc.getTaskRunner().addTask(npc, task);
     }
 
+    // An NPC can drift across a tile boundary between approach and transfer.
+    private void retryApproach() {
+        moved = false;
+        if (++retries > 2) pause("blocked");
+    }
+
     private void walk(NPCMoveTargets.Point p) {
-        if (p == null || moved) { pause("blocked"); return; }
+        if (p == null || moved) { retryApproach(); return; }
         moved = true;
         queue(NPCMoveTargets.moveToPreciseInteractionPoint(p,"party-haul"));
     }
@@ -343,6 +351,7 @@ final class PartyHaul {
     private void skip() {
         pending.removeFirst();
         skipped++;
+        retries = 0;
         moved = false;
     }
 
@@ -392,20 +401,23 @@ final class PartyHaul {
         npc.getTaskRunner().reset(npc);
         action = null;
         if (!transferring) {
-            if (!ok) pause("blocked");
+            if (!ok) retryApproach();
             return;
         }
         moved = false;
         // Verify the actual instance after the native action, including a late failure.
         if (unloading && received(load)) {
+            retries = 0;
             delivered++;
             cargo.removeFirst();
             if (cargo.isEmpty()) { trips++; unloading = false; }
         } else if (!unloading && load.held(npc)) {
+            retries = 0;
             cargo.add(pending.removeFirst());
             if (npc.getInventoryWeight() > LootPacking.limit(npc)) pause("changed");
         } else {
-            pause(unloading ? "full" : "blocked");
+            if (unloading ? load.held(npc) : load.at(source)) retryApproach();
+            else pause("changed");
         }
     }
 
