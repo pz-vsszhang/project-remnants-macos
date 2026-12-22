@@ -3245,5 +3245,12 @@
     "IGUI_Haul_locked": "容器已锁定或禁止取物。",
     "IGUI_Haul_blocked": "我够不到，请检查路线和物品。",
     "IGUI_Haul_changed": "货物或负重发生变化，请检查。",
-    "IGUI_Haul_full": "终点已满或无法放置，请检查或更改终点。"
+    "IGUI_Haul_full": "终点已满或无法放置，请检查或更改终点。",
+    "IGUI_Haul_body": "搬运尸体",
+    "IGUI_Haul_bodyFloor": "尸体只能搬到地面",
+    "IGUI_Haul_team": "与队友分担",
+    "IGUI_Haul_trunk": "后备箱",
+    "IGUI_Haul_closed": "请先打开后备箱。",
+    "IGUI_Haul_moved": "载具已移动，请重新选择。",
+    "IGUI_Haul_combat": "战斗中，稍后继续搬运"
 }

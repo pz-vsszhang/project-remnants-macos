@@ -22,6 +22,10 @@ public final class NPCContainerAccess {
    }
 
    public static boolean canReachContainer(IsoPlayer var0, ItemContainer var1) {
+      if (var0 != null && var1 != null && var1.getVehiclePart() != null) {
+         zombie.vehicles.VehiclePart part = var1.getVehiclePart();
+         return part.getItemContainer() == var1 && part.getVehicle().canAccessContainer(part.getIndex(),var0);
+      }
       if (var0 != null && var1 != null) {
          try {
             if (var1.isInCharacterInventory(var0)) {
@@ -77,6 +81,11 @@ public final class NPCContainerAccess {
    }
 
    public static NPCMoveTargets.Point bestContainerInteractionPoint(IsoPlayer var0, ItemContainer var1) {
+      if (var1 != null && var1.getVehiclePart() != null) {
+         zombie.vehicles.VehiclePart part = var1.getVehiclePart();
+         zombie.iso.Vector2 point = part.getVehicle().getAreaCenter(part.getArea());
+         return point == null ? null : new NPCMoveTargets.Point(point.x, point.y, NavGrid.levelOf(part.getVehicle()));
+      }
       if (var0 == null || var1 == null) {
          return null;
       } else if (canReachContainer(var0, var1)) {

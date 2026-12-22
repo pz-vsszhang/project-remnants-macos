@@ -107,7 +107,7 @@ public final class PartyCommandCoordinator {
       if (var3 == null) {
          return false;
       } else if (var3.command == Command.HAUL) {
-         return PartyHaul.current.tick(var1, var2);
+         return PartyHaul.jobs.get(var0).tick(var1, var2);
       } else if (var3.command == PartyCommandCoordinator.Command.BREAK) {
          if (PartyBreakController.tick(var0, var2)) {
             setTask(var0, var3.command);
@@ -185,7 +185,7 @@ public final class PartyCommandCoordinator {
       }
 
       ACTIVE.clear();
-      PartyHaul.current = null;
+      PartyHaul.jobs.clear();
       PartyBreakController.reset();
       PartyBuildingLootController.reset();
    }
@@ -206,7 +206,7 @@ public final class PartyCommandCoordinator {
       if (var0 != null && var1 != null) {
          ACTIVE.remove(var0);
          if (var1.command == Command.HAUL) {
-            PartyHaul.current.close();
+            PartyHaul.jobs.get(var0).close();
             return;
          }
          if (var1.command == PartyCommandCoordinator.Command.BREAK) {

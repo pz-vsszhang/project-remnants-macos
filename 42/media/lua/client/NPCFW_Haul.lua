@@ -4,7 +4,7 @@ require "ISUI/ISButton"
 
 NPCFW_Haul = {}
 local selection = NPCFW_SafehouseSelection
-local groups = {"weapon","ammo","food","drink","medical","clothing","tool","material","other"}
+local groups = {"weapon","ammo","food","drink","medical","clothing","tool","material","other","body"}
 local session
 local function msg(key) return getText("IGUI_Haul_" .. key) end
 local function call(s, op, data)
@@ -39,8 +39,13 @@ local function preview(s, info)
     panel:addChild(list)
     for i,k in ipairs(groups) do
         local n = info[k] or 0
-        list:addOption(msg(k) .. "   " .. n .. "   /   " .. string.format("%.2f",info[k.."Weight"] or 0))
-        list:setSelected(i,n>0)
+        if k == "body" and s.dest.box then
+            list:addOption(msg("bodyFloor") .. " (" .. n .. ")")
+            list:disableOption(msg("bodyFloor") .. " (" .. n .. ")",true)
+        else
+            list:addOption(msg(k) .. "   " .. n .. "   /   " .. string.format("%.2f",info[k.."Weight"] or 0))
+            list:setSelected(i,n>0)
+        end
     end
     height = 6*row + list:getHeight()
     panel:setHeight(height)
@@ -69,14 +74,23 @@ local function preview(s, info)
         b:initialise()
         panel:addChild(b)
     end
-    button(16,"begin",function()
+    local snapshot = NPCFW_PartyCommands.ResolveTargets()
+    local function begin(team)
         local filters, count = selected()
         if count == 0 then s.player:Say(msg("empty")); return end
+        if team then filters.crew = NPCFW_PartyCommands.Revalidate(snapshot) end
         local reply = call(s,"begin",filters)
         if reply ~= "accepted" then s.player:Say(msg(reply)); return end
         s.draft = false
         clear(s)
-    end)
+    end
+    button(16,"begin",function() begin(false) end)
+    for _,member in ipairs(snapshot.members) do
+        if member.character ~= s.npc then
+            button((width-145)/2,"team",function() begin(true) end)
+            break
+        end
+    end
     button(width-161,"cancel",function() clear(s) end)
     panel:addToUIManager()
     panel:bringToTop()
@@ -154,6 +168,9 @@ function NPCFW_Haul.containers(context,player,sq)
         e.box, e.label = box, label
         context:addOption(msg(s.step.."Box") .. " · " .. label,s,choose,e)
     end
+    local car = sq:getVehicleContainer()
+    local trunk = car and car:getPartById("TruckBed")
+    if trunk then add(trunk:getItemContainer(),msg("trunk")) end
     local objects = sq:getObjects()
     for i=0,objects:size()-1 do
         local o = objects:get(i)

@@ -31,6 +31,15 @@ public final class PartyHaulRegression {
                 if (LuaCompiler.loadis(in,file,null) == null) throw new AssertionError(file);
             }
         }
+        assert !PartyHaul.moved(0,0,0,0);
+        assert PartyHaul.moved(0.5F,0,0,0);
+        assert PartyHaul.moved(0,0,-0.2F,0);
+        assert PartyHaul.moved(0,0,0,-1);
+        var crew = java.util.List.of(new java.util.ArrayDeque<Integer>(),new java.util.ArrayDeque<Integer>());
+        PartyHaul.divide(new java.util.ArrayDeque<>(java.util.List.of(1,2,3)),crew,0);
+        PartyHaul.divide(new java.util.ArrayDeque<>(java.util.List.of(4,5)),crew,3);
+        assert java.util.List.copyOf(crew.get(0)).equals(java.util.List.of(1,3,5));
+        assert java.util.List.copyOf(crew.get(1)).equals(java.util.List.of(2,4));
         var a = area(1,2,4,6,0,null);
         assert a.size() == 24;
         assert a.conflicts(area(4,7,1,1,0,null));

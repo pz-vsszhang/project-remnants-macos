@@ -3,6 +3,10 @@ package npcfw.core;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
+import zombie.iso.objects.IsoDeadBody;
+import zombie.vehicles.BaseVehicle;
+import zombie.vehicles.VehiclePart;
 import npcfw.inventory.NPCContainerAccess;
 import npcfw.safehouse.SafehouseHaulerJob;
 import npcfw.safehouse.SafehouseManager;
@@ -21,8 +25,10 @@ import zombie.iso.objects.IsoWorldInventoryObject;
 
 /** Session-only party haul. Never manufacture replacements or match cargo by type. */
 final class PartyHaul {
-    // ponytail: one active hauler in Alpha 1. Replace this slot with per-NPC jobs and reservations for co-op.
-    static PartyHaul current;
+    static final IdentityHashMap<IsoNPC,PartyHaul> jobs = new IdentityHashMap<>();
+    final ArrayDeque<IsoDeadBody> bodies = new ArrayDeque<>();
+    private boolean dragging, interrupted;
+    private ItemContainer draggedInventory;
     final IsoNPC npc;
     final End source;
     End dest;
@@ -44,10 +50,18 @@ final class PartyHaul {
     static final class End {
         final int x1, y1, x2, y2, z;
         final ItemContainer box;
+        final VehiclePart part;
+        final BaseVehicle car;
+        final float carX, carY, direction;
         End(KahluaTable t) {
             x1 = coord(t,"x1"); x2 = coord(t,"x2");
             y1 = coord(t,"y1"); y2 = coord(t,"y2"); z = coord(t,"z");
             box = (ItemContainer)t.rawget("box");
+            part = box == null ? null : box.getVehiclePart();
+            car = part == null ? null : part.getVehicle();
+            carX = car == null ? 0 : car.getX();
+            carY = car == null ? 0 : car.getY();
+            direction = car == null ? 0 : car.getAngleZ();
             if (x2 < x1 || y2 < y1 || (long)(x2-x1+1)*(y2-y1+1) > 4096
                     || box != null && size() != 1) throw new IllegalArgumentException();
         }
@@ -79,6 +93,18 @@ final class PartyHaul {
         String problem(IsoNPC npc) {
             if (box == null) return null;
             IsoGridSquare sq = tile(npc, 0);
+            if (car != null) {
+                if (sq == null || car.isRemovedFromWorld() || part != car.getPartById("TruckBed")
+                        || part.getItemContainer() != box || part.getArea() == null
+                        || moved(car.getX()-carX,car.getY()-carY,car.getAngleZ()-direction,car.getCurrentSpeedKmHour())) return "moved";
+                VehiclePart door = car.getPartById("TrunkDoor");
+                if (door == null) door = car.getPartById("DoorRear");
+                if (door == null) door = car.getPartById("TrunkDoorOpened");
+                if (door != null && door.getInventoryItem() != null && door.getDoor() != null && !door.getDoor().isOpen())
+                    return car.isTrunkLocked() || door.getDoor().isLocked() ? "locked" : "closed";
+                if (car.isInArea(part.getArea(),npc) && !car.canAccessContainer(part.getIndex(),npc)) return "locked";
+                return null;
+            }
             if (sq == null || box.isCorpse() || box.getCharacter() != null || box.getVehiclePart() != null || box.isInCharacterInventory(npc)
                     || NPCContainerAccess.containerSquare(box) != sq) return "missing";
             InventoryItem bag = box.getContainingItem();
@@ -92,6 +118,10 @@ final class PartyHaul {
             }
             return box.isLockedToCharacter(npc) ? "locked" : null;
         }
+    }
+
+    static boolean moved(float dx, float dy, float turn, float speed) {
+        return dx*dx+dy*dy > 0.0625F || Math.abs(turn)>0.1F || Math.abs(speed)>0.1F;
     }
 
     static String category(String role) {
@@ -145,11 +175,13 @@ final class PartyHaul {
                 for (InventoryItem it : source.box.getItems())
                     if (ordinary(it) && source.box.isRemoveItemAllowed(it)) pending.add(new Load(it));
             } else {
+                for (IsoDeadBody body : sq.getDeadBodys())
+                    if (SafehouseHaulerJob.isHaulableCorpse(body)) bodies.add(body);
                 for (IsoWorldInventoryObject obj : sq.getWorldObjects())
                     if (ordinary(obj.getItem())) pending.add(new Load(obj.getItem()));
             }
         }
-        return scanned < source.size() ? "scan" : pending.isEmpty() ? "empty" : "preview";
+        return scanned < source.size() ? "scan" : pending.isEmpty() && bodies.isEmpty() ? "empty" : "preview";
     }
 
     static boolean eligible(IsoNPC npc) {
@@ -158,9 +190,9 @@ final class PartyHaul {
     }
 
     static Object command(IsoNPC actor, String op, KahluaTable data) {
-        PartyHaul job = current;
+        PartyHaul job = jobs.get(actor);
         if ("cancel".equals(op) && job != null && job.npc == actor) {
-            if (job.total == 0) current = null;
+            if (job.total == 0) jobs.remove(actor);
             else PartyCommandCoordinator.cancel(actor,false);
             return "cancelled";
         }
@@ -188,25 +220,19 @@ final class PartyHaul {
                 String state = job.scan();
                 if ("preview".equals(state)) {
                     KahluaTable info = job.info();
-                    current = job;
+                    jobs.put(actor,job);
                     return info;
                 }
-                current = "scan".equals(state) ? job : null;
+                if ("scan".equals(state)) jobs.put(actor,job); else jobs.remove(actor);
                 return state;
             }
             if (!"begin".equals(op) || job.scanned != job.source.size()) return "invalid";
-            if (job.pending.stream().noneMatch(v -> Boolean.TRUE.equals(data.rawget(v.group)))) return "empty";
-            String response = PartyCommandCoordinator.beginHaul(actor);
-            if ("accepted".equals(response)) {
-                job.pending.removeIf(v -> !Boolean.TRUE.equals(data.rawget(v.group)));
-                job.total = job.pending.size();
-                actor.getTaskRunner().reset(actor);
-            }
-            return response;
+            return job.begin(data);
         }
         if ("pause".equals(op)) return job.pause("paused");
         if ("change".equals(op)) {
             End b = new End(data);
+            if (b.box != null && !job.bodies.isEmpty()) return "bodyFloor";
             if (job.source.conflicts(b)) return "overlap";
             String problem = b.problem(actor);
             if (problem != null) return problem;
@@ -220,9 +246,65 @@ final class PartyHaul {
         return "accepted";
     }
 
+    static <T> void divide(ArrayDeque<T> queue, java.util.List<ArrayDeque<T>> targets, int offset) {
+        for (T item : queue) targets.get(offset++ % targets.size()).add(item);
+    }
+
+    private String begin(KahluaTable data) {
+        String problem = source.problem(npc);
+        if (problem == null) problem = dest.problem(npc);
+        if (problem != null) return problem;
+        if (dest.box != null && Boolean.TRUE.equals(data.rawget("body"))) return "bodyFloor";
+        IdentityHashMap<Object,Boolean> taken = new IdentityHashMap<>();
+        for (PartyHaul other : jobs.values()) {
+            if (other.total == 0) continue;
+            for (Load v : other.pending) taken.put(v.item,true);
+            for (IsoDeadBody body : other.bodies) taken.put(body,true);
+            if (other.draggedInventory != null) taken.put(other.draggedInventory.getParent(),true);
+        }
+        ArrayDeque<Load> selected = new ArrayDeque<>();
+        for (Load v : pending)
+            if (Boolean.TRUE.equals(data.rawget(v.group)) && !taken.containsKey(v.item)) selected.add(v);
+        ArrayDeque<IsoDeadBody> selectedBodies = new ArrayDeque<>();
+        if (Boolean.TRUE.equals(data.rawget("body")))
+            for (IsoDeadBody body : bodies) if (!taken.containsKey(body)) selectedBodies.add(body);
+        int count = selected.size()+selectedBodies.size();
+        if (count == 0) return "empty";
+        String response = PartyCommandCoordinator.beginHaul(npc);
+        if (!"accepted".equals(response)) return response;
+        pending.clear();
+        bodies.clear();
+        ArrayList<PartyHaul> crew = new ArrayList<>();
+        crew.add(this);
+        if (data.rawget("crew") instanceof KahluaTable) {
+            KahluaTable members = (KahluaTable)data.rawget("crew");
+            for (int i=1;i<=members.len() && crew.size()<count;i++) {
+                Object member = members.rawget(i);
+                if (!(member instanceof IsoNPC) || jobs.containsKey(member)) continue;
+                IsoNPC helper = (IsoNPC)member;
+                if (!eligible(helper) || !"accepted".equals(PartyCommandCoordinator.beginHaul(helper))) continue;
+                PartyHaul job = new PartyHaul(helper,source,dest);
+                jobs.put(helper,job);
+                crew.add(job);
+            }
+        }
+        ArrayList<ArrayDeque<Load>> items = new ArrayList<>();
+        ArrayList<ArrayDeque<IsoDeadBody>> corpses = new ArrayList<>();
+        for (PartyHaul job : crew) { items.add(job.pending); corpses.add(job.bodies); }
+        // ponytail: split once by item count. Dynamic work stealing can follow if unequal loads matter.
+        divide(selectedBodies,corpses,selected.size());
+        divide(selected,items,0);
+        for (PartyHaul job : crew) {
+            job.total = job.pending.size()+job.bodies.size();
+            job.npc.getTaskRunner().reset(job.npc);
+        }
+        return response;
+    }
+
     private KahluaTable info() {
         KahluaTable t = LuaManager.platform.newTable();
         if (total == 0) {
+            t.rawset("body",(double)bodies.size());
             for (Load v : pending) {
                 Double n = (Double)t.rawget(v.group);
                 t.rawset(v.group, n == null ? 1.0 : n+1);
@@ -231,7 +313,7 @@ final class PartyHaul {
                 t.rawset(key, (w == null ? 0.0 : w) + v.item.getUnequippedWeight());
             }
         }
-        t.rawset("state", paused != null ? paused : unloading ? "unload" : "load");
+        t.rawset("state", paused != null ? paused : interrupted ? "combat" : dragging ? "body" : unloading ? "unload" : "load");
         t.rawset("paused", paused != null);
         t.rawset("total",(double)total);
         t.rawset("delivered",(double)delivered);
@@ -242,6 +324,10 @@ final class PartyHaul {
     }
 
     private void stop() {
+        if (dragging) {
+            SafehouseHaulerJob.stopPartyBody(npc);
+            dragging = false;
+        }
         if (action != null) {
             npc.getTaskRunner().reset(npc);
             npcfw.vehicle.VehicleAccess.cancelPath(npc);
@@ -260,7 +346,7 @@ final class PartyHaul {
 
     void close() {
         stop();
-        current = null;
+        jobs.remove(npc);
         if (npc.isAlive()) {
             String key = result == null ? "cancelled" : result;
             npc.Say(NPCTranslation.text("IGUI_Haul_"+key,key) + " " + delivered + "/" + total
@@ -357,6 +443,34 @@ final class PartyHaul {
 
     private void step(float delta) {
         if (pending.isEmpty() && cargo.isEmpty()) {
+            if (!bodies.isEmpty()) {
+                IsoDeadBody body = bodies.getFirst();
+                if (!dragging) {
+                    // Releasing a drag may replace the world body. Only its original inventory can identify it.
+                    if (draggedInventory != null && draggedInventory.getParent() instanceof IsoDeadBody) {
+                        body = (IsoDeadBody)draggedInventory.getParent();
+                        bodies.removeFirst();
+                        bodies.addFirst(body);
+                    }
+                    if (!SafehouseHaulerJob.isHaulableCorpse(body)
+                            || (!source.contains(body.getSquare()) && (draggedInventory == null || body.getContainer() != draggedInventory))) {
+                        draggedInventory = null;
+                        bodies.removeFirst(); skipped++; return;
+                    }
+                    floor = null;
+                    for (int i=0;i<dest.size();i++) {
+                        IsoGridSquare sq = dest.tile(npc,i);
+                        if (sq != null && sq.getVehicleContainer()==null && npcfw.nav.NavGrid.isWalkable(sq)) { floor=sq; break; }
+                    }
+                    if (floor == null) { pause("blocked"); return; }
+                }
+                String state = SafehouseHaulerJob.haulBody(npc,body,floor,delta);
+                dragging = "running".equals(state);
+                if (dragging && npc.isDraggingCorpse() && draggedInventory == null) draggedInventory = body.getContainer();
+                if ("done".equals(state)) { draggedInventory = null; bodies.removeFirst(); delivered++; trips++; }
+                else if (!dragging) pause(state);
+                return;
+            }
             result = skipped == 0 ? "done" : "partial";
             return;
         }
@@ -423,8 +537,13 @@ final class PartyHaul {
 
     boolean tick(float delta, boolean threat) {
         if (!eligible(npc)) { PartyCommandCoordinator.cancel(npc,false); return false; }
-        if (threat) { stop(); return false; }
+        if (threat) { stop(); interrupted=true; return false; }
         if (paused != null) return false;
+        if (interrupted) {
+            if (!npc.getCharacterActions().isEmpty()) return false;
+            npc.getTaskRunner().reset(npc);
+            interrupted=false;
+        }
         step(delta);
         if (result != null) { PartyCommandCoordinator.cancel(npc,false); return false; }
         return true;

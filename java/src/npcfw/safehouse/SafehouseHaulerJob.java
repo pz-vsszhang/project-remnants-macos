@@ -128,7 +128,7 @@ public final class SafehouseHaulerJob {
          return false;
       } else {
          SafehouseHaulerJob.CorpsePlan var1 = currentCorpsePlan(var0);
-         if (var1 != null
+         if (var1 != null && !var1.party
             && (
                var0.getNPCData() == null
                   || !NPCManager.isBaseResident(var0.getNPCData())
@@ -476,6 +476,31 @@ public final class SafehouseHaulerJob {
       }
    }
 
+   // Direct party orders use a temporary destination, never the base's cleanup zone.
+   public static String haulBody(IsoNPC npc, IsoDeadBody body, IsoGridSquare dest, float delta) {
+      CorpsePlan plan = currentCorpsePlan(npc);
+      long now = System.currentTimeMillis();
+      if (plan == null) {
+         if (dest == null || !isHaulableCorpse(body)) return "blocked";
+         plan = new CorpsePlan(body, new FactionBase.CorpseZone(dest.getX(),dest.getY(),dest.getZ()));
+         if (!reserveCorpsePlan(npc,plan,now)) return "busy";
+         plan.party = true;
+         npc.getBlackboard().set(BB_CORPSE_PLAN,plan);
+         npc.getTaskRunner().reset(npc);
+      }
+      if (!plan.party || plan.corpse != body) return "busy";
+      renewCorpseReservation(npc,plan,now);
+      tickCorpsePlan(npc,plan,now);
+      if (currentCorpsePlan(npc) == null) return plan.delivered ? "done" : "blocked";
+      if (!npc.isCurrentActionPathfinding()) npc.getTaskRunner().tick(npc,delta);
+      return "running";
+   }
+
+   public static void stopPartyBody(IsoNPC npc) {
+      CorpsePlan plan = currentCorpsePlan(npc);
+      if (plan != null && plan.party) cancelCorpsePlan(npc,true);
+   }
+
    private static boolean tickCorpsePlan(IsoNPC var0, SafehouseHaulerJob.CorpsePlan var1, long var2) {
       claimTaskRunner(var0);
       if (var1.phase == SafehouseHaulerJob.CorpsePhase.APPROACH) {
@@ -568,6 +593,7 @@ public final class SafehouseHaulerJob {
                if (var1.inventory != null && var1.inventory.getParent() instanceof IsoDeadBody
                      && atCorpseZone(((IsoDeadBody)var1.inventory.getParent()).getSquare(), var1.zone)) {
                   DebugLog.log("[NPCFW] Corpse delivered at " + var1.inventory.getParent().getX() + "," + var1.inventory.getParent().getY());
+                  var1.delivered = true;
                   finishCorpsePlan(var0, var1);
                } else {
                   if (var2 - var1.actionStartedAtMs < CORPSE_ACTION_TIMEOUT_MS) return true;
@@ -915,7 +941,7 @@ public final class SafehouseHaulerJob {
       }
    }
 
-   private static boolean isHaulableCorpse(IsoDeadBody var0) {
+   public static boolean isHaulableCorpse(IsoDeadBody var0) {
       try {
          return var0 != null && !var0.isAnimal() && var0.getSquare() != null && var0.getSquare().getStaticMovingObjects().contains(var0);
       } catch (Throwable var2) {
@@ -2656,6 +2682,7 @@ public final class SafehouseHaulerJob {
       long actionStartedAtMs;
       long grabRangeEnteredAtMs;
 
+      boolean party, delivered;
       CorpsePlan(IsoDeadBody var1, FactionBase.CorpseZone var2) {
          this.corpse = var1;
          this.inventory = var1.getContainer();

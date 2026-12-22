@@ -3245,5 +3245,12 @@
     "IGUI_Haul_locked": "Container locked or protected.",
     "IGUI_Haul_blocked": "Cannot reach it. Check the route and item.",
     "IGUI_Haul_changed": "Check changes to cargo or carried weight.",
-    "IGUI_Haul_full": "Destination full or unsuitable. Check or change it."
+    "IGUI_Haul_full": "Destination full or unsuitable. Check or change it.",
+    "IGUI_Haul_body": "Bodies",
+    "IGUI_Haul_bodyFloor": "Bodies require a floor destination",
+    "IGUI_Haul_team": "Share with team",
+    "IGUI_Haul_trunk": "Trunk",
+    "IGUI_Haul_closed": "Open the trunk first.",
+    "IGUI_Haul_moved": "Vehicle moved. Select again.",
+    "IGUI_Haul_combat": "In combat, will resume hauling"
 }
