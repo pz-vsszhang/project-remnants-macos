@@ -4,6 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.HashSet;
+import java.util.HashMap;
+import se.krka.kahlua.j2se.KahluaTableImpl;
 import zombie.iso.objects.IsoDeadBody;
 import zombie.vehicles.BaseVehicle;
 import zombie.vehicles.VehiclePart;
@@ -23,7 +26,7 @@ import zombie.iso.IsoObject;
 import zombie.iso.objects.IsoThumpable;
 import zombie.iso.objects.IsoWorldInventoryObject;
 
-/** Session-only party haul. Never manufacture replacements or match cargo by type. */
+/** Party haul. Never manufacture replacements or match cargo by type. */
 final class PartyHaul {
     static final IdentityHashMap<IsoNPC,PartyHaul> jobs = new IdentityHashMap<>();
     final ArrayDeque<IsoDeadBody> bodies = new ArrayDeque<>();
@@ -53,10 +56,12 @@ final class PartyHaul {
         final VehiclePart part;
         final BaseVehicle car;
         final float carX, carY, direction;
-        End(KahluaTable t) {
+        End(KahluaTable t) { this(t,(ItemContainer)t.rawget("box")); }
+
+        End(KahluaTable t, ItemContainer container) {
             x1 = coord(t,"x1"); x2 = coord(t,"x2");
             y1 = coord(t,"y1"); y2 = coord(t,"y2"); z = coord(t,"z");
-            box = (ItemContainer)t.rawget("box");
+            box = container;
             part = box == null ? null : box.getVehiclePart();
             car = part == null ? null : part.getVehicle();
             carX = car == null ? 0 : car.getX();
@@ -189,8 +194,212 @@ final class PartyHaul {
             && npc.isAlive() && !npc.isAsleep() && npc.getVehicle() == null;
     }
 
+    static final String SAVE = "ProjectRemnantsMacOS.Haul.v1";
+
+    private static KahluaTable table() {
+        return new KahluaTableImpl(new HashMap<>());
+    }
+
+    // Store only world references and progress, never duplicate inventory or queued actions.
+    static KahluaTable endpoint(End e) {
+        KahluaTable t = table();
+        t.rawset("x1",(double)e.x1); t.rawset("y1",(double)e.y1);
+        t.rawset("x2",(double)e.x2); t.rawset("y2",(double)e.y2);
+        t.rawset("z",(double)e.z);
+        if (e.box == null) t.rawset("kind","floor");
+        else if (e.car != null) {
+            t.rawset("kind","truck");
+            t.rawset("id",(double)e.car.getSqlId());
+            t.rawset("x",(double)e.carX); t.rawset("y",(double)e.carY);
+            t.rawset("angle",(double)e.direction);
+        } else if (e.box.getContainingItem() != null) {
+            t.rawset("kind","bag");
+            t.rawset("id",(double)e.box.getContainingItem().getID());
+        } else {
+            IsoObject o = e.box.getParent();
+            t.rawset("kind","fixed");
+            t.rawset("index",o == null ? -1.0 : (double)o.getObjectIndex());
+            t.rawset("slot",o == null ? -1.0 : (double)o.getContainerIndex(e.box));
+            t.rawset("sprite",o == null ? "" : String.valueOf(o.getSpriteName()));
+            t.rawset("type",e.box.getType());
+        }
+        return t;
+    }
+
+    private static int number(KahluaTable t, String key) {
+        double n = ((Number)t.rawget(key)).doubleValue();
+        if (n != (int)n) throw new IllegalArgumentException();
+        return (int)n;
+    }
+
+    static End resolve(IsoNPC actor, KahluaTable t) {
+        End bounds = new End(t,null);
+        if ("floor".equals(t.rawget("kind"))) return bounds;
+        IsoGridSquare sq = bounds.tile(actor,0);
+        if (sq == null) return null;
+        ItemContainer container = null;
+        if ("truck".equals(t.rawget("kind"))) {
+            BaseVehicle car = sq.getVehicleContainer();
+            if (car == null || car.getSqlId()<0 || car.getSqlId()!=number(t,"id")
+                    || moved(car.getX()-((Double)t.rawget("x")).floatValue(),
+                        car.getY()-((Double)t.rawget("y")).floatValue(),
+                        car.getAngleZ()-((Double)t.rawget("angle")).floatValue(),0)) return null;
+            VehiclePart part = car.getPartById("TruckBed");
+            if (part != null) container = part.getItemContainer();
+        } else if ("bag".equals(t.rawget("kind"))) {
+            for (IsoWorldInventoryObject w : sq.getWorldObjects()) {
+                InventoryItem item = w.getItem();
+                if (item instanceof zombie.inventory.types.InventoryContainer && item.getID()==number(t,"id"))
+                    container = ((zombie.inventory.types.InventoryContainer)item).getInventory();
+            }
+        } else if ("fixed".equals(t.rawget("kind"))) {
+            int i = number(t,"index"), slot = number(t,"slot");
+            if (i<0 || i>=sq.getObjects().size()) return null;
+            IsoObject o = sq.getObjects().get(i);
+            if (slot<0 || slot>=o.getContainerCount() || !String.valueOf(o.getSpriteName()).equals(t.rawget("sprite"))) return null;
+            container = o.getContainerByIndex(slot);
+            if (container == null || !container.getType().equals(t.rawget("type"))) return null;
+        }
+        return container == null ? null : new End(t,container);
+    }
+
+    static KahluaTable record(Load v) {
+        KahluaTable t = table();
+        t.rawset("id",(double)v.item.getID());
+        t.rawset("type",v.item.getFullType());
+        t.rawset("count",(double)v.count);
+        return t;
+    }
+
+    static boolean matches(KahluaTable t, InventoryItem item) {
+        return item != null && item.getID()==number(t,"id") && item.getCount()==number(t,"count")
+            && item.getFullType().equals(t.rawget("type"));
+    }
+
+    boolean started() { return total > 0; }
+
+    KahluaTable checkpoint() {
+        KahluaTable t = info();
+        t.rawset("paused",true);
+        t.rawset("state","saved");
+        KahluaTable todo = table(), carried = table(), corpses = table();
+        int i=0;
+        for (Load v : pending) todo.rawset(++i,record(v));
+        i=0;
+        for (Load v : cargo) carried.rawset(++i,record(v));
+        i=0;
+        for (IsoDeadBody body : bodies) {
+            if (i==0 && draggedInventory != null && draggedInventory.getParent() instanceof IsoDeadBody)
+                body = (IsoDeadBody)draggedInventory.getParent();
+            KahluaTable entry = table();
+            entry.rawset("id",Long.toString(body.getObjectIDAsLong()));
+            entry.rawset("time",(double)body.getDeathTime());
+            entry.rawset("x",(double)Math.floor(body.getX()));
+            entry.rawset("y",(double)Math.floor(body.getY()));
+            entry.rawset("z",(double)Math.floor(body.getZ()));
+            corpses.rawset(++i,entry);
+        }
+        t.rawset("todo",todo); t.rawset("carried",carried); t.rawset("corpses",corpses);
+        return t;
+    }
+
+    static boolean validProgress(KahluaTable t) {
+        try {
+            int total = number(t,"total"), done = number(t,"delivered"), skipped = number(t,"skipped");
+            int cargo = ((KahluaTable)t.rawget("carried")).len();
+            return total>0 && done>=0 && skipped>=0 && number(t,"trips")>=0 && cargo==number(t,"cargo")
+                && total==(long)done+skipped+cargo+((KahluaTable)t.rawget("todo")).len()
+                    +((KahluaTable)t.rawget("corpses")).len()
+                && "saved".equals(t.rawget("state")) && Boolean.TRUE.equals(t.rawget("paused"))
+                && t.rawget("source") instanceof KahluaTable && t.rawget("dest") instanceof KahluaTable;
+        } catch (RuntimeException badRecord) {
+            return false;
+        }
+    }
+
+    private static String restore(IsoNPC actor, KahluaTable t) {
+        End src = resolve(actor,(KahluaTable)t.rawget("source"));
+        End dst = resolve(actor,(KahluaTable)t.rawget("dest"));
+        if (src == null || dst == null || src.conflicts(dst)) return "missing";
+        String problem = src.problem(actor);
+        if (problem == null) problem = dst.problem(actor);
+        if (problem != null) return problem;
+        PartyHaul job = new PartyHaul(actor,src,dst);
+        job.total=number(t,"total"); job.delivered=number(t,"delivered");
+        job.skipped=number(t,"skipped"); job.trips=number(t,"trips");
+        KahluaTable carried=(KahluaTable)t.rawget("carried"), todo=(KahluaTable)t.rawget("todo"),
+            corpses=(KahluaTable)t.rawget("corpses");
+        if (dst.box!=null && corpses.len()>0) return "bodyFloor";
+        HashSet<Integer> ids = new HashSet<>();
+        for (int i=1;i<=carried.len();i++) {
+            KahluaTable row = (KahluaTable)carried.rawget(i);
+            InventoryItem item = actor.getInventory().getItemWithIDRecursiv(number(row,"id"));
+            if (!matches(row,item) || !ids.add(item.getID())) return "changed";
+            Load load = new Load(item);
+            if (!load.held(actor)) return "changed";
+            job.cargo.add(load);
+        }
+        if (todo.len()>0) {
+            if (src.box!=null && !SafehouseStorageAccess.allowsTaking(SafehouseManager.getInstance().getBaseForNPC(actor),src.box))
+                return "locked";
+            HashMap<Integer,InventoryItem> found = new HashMap<>();
+            if (src.box!=null) {
+                for (InventoryItem it : src.box.getItems()) found.put(it.getID(),it);
+            } else for (int i=0;i<src.size();i++) {
+                IsoGridSquare sq=src.tile(actor,i);
+                if (sq==null) return "missing";
+                for (IsoWorldInventoryObject w : sq.getWorldObjects())
+                    if (w.getItem()!=null) found.put(w.getItem().getID(),w.getItem());
+            }
+            for (int i=1;i<=todo.len();i++) {
+                KahluaTable row=(KahluaTable)todo.rawget(i);
+                InventoryItem it=found.get(number(row,"id"));
+                if (!matches(row,it) || !ids.add(it.getID())) return "changed";
+                job.pending.add(new Load(it));
+            }
+        }
+        for (int i=1;i<=corpses.len();i++) {
+            KahluaTable row=(KahluaTable)corpses.rawget(i);
+            IsoGridSquare sq=actor.getCell().getGridSquare(number(row,"x"),number(row,"y"),number(row,"z"));
+            if (sq==null) return "missing";
+            IsoDeadBody match=null;
+            for (IsoDeadBody body : sq.getDeadBodys())
+                if (Long.toString(body.getObjectIDAsLong()).equals(row.rawget("id"))
+                        && Double.valueOf(body.getDeathTime()).equals(row.rawget("time"))) match=body;
+            if (match==null || !SafehouseHaulerJob.isHaulableCorpse(match)) return "changed";
+            if (!src.contains(sq)) {
+                if (i!=1 || match.getContainer()==null) return "changed";
+                job.draggedInventory=match.getContainer();
+            }
+            job.bodies.add(match);
+        }
+        for (PartyHaul other : jobs.values()) if (other.total>0) {
+            for (Load load : other.pending) if (ids.contains(load.item.getID())) return "busy";
+            for (IsoDeadBody body : other.bodies) if (job.bodies.contains(body)) return "busy";
+        }
+        String reply=PartyCommandCoordinator.beginHaul(actor);
+        if ("accepted".equals(reply)) {
+            job.unloading=!job.cargo.isEmpty();
+            jobs.put(actor,job);
+            actor.getModData().rawset(SAVE,null);
+            actor.getTaskRunner().reset(actor);
+        }
+        return reply;
+    }
+
     static Object command(IsoNPC actor, String op, KahluaTable data) {
         PartyHaul job = jobs.get(actor);
+        Object saved = actor.getModData().rawget(SAVE);
+        if (job == null && saved instanceof KahluaTable) {
+            if ("cancel".equals(op)) {
+                actor.getModData().rawset(SAVE,null);
+                return "cancelled";
+            }
+            if (!validProgress((KahluaTable)saved)) return "changed";
+            if ("status".equals(op)) return saved;
+            if ("resume".equals(op) && eligible(actor)) return restore(actor,(KahluaTable)saved);
+            return "busy";
+        }
         if ("cancel".equals(op) && job != null && job.npc == actor) {
             if (job.total == 0) jobs.remove(actor);
             else PartyCommandCoordinator.cancel(actor,false);
@@ -282,7 +491,7 @@ final class PartyHaul {
                 Object member = members.rawget(i);
                 if (!(member instanceof IsoNPC) || jobs.containsKey(member)) continue;
                 IsoNPC helper = (IsoNPC)member;
-                if (!eligible(helper) || !"accepted".equals(PartyCommandCoordinator.beginHaul(helper))) continue;
+                if (!eligible(helper) || helper.getModData().rawget(SAVE)!=null || !"accepted".equals(PartyCommandCoordinator.beginHaul(helper))) continue;
                 PartyHaul job = new PartyHaul(helper,source,dest);
                 jobs.put(helper,job);
                 crew.add(job);
@@ -312,6 +521,10 @@ final class PartyHaul {
                 Double w = (Double)t.rawget(key);
                 t.rawset(key, (w == null ? 0.0 : w) + v.item.getUnequippedWeight());
             }
+        }
+        if (total>0) {
+            t.rawset("source",endpoint(source));
+            t.rawset("dest",endpoint(dest));
         }
         t.rawset("state", paused != null ? paused : interrupted ? "combat" : dragging ? "body" : unloading ? "unload" : "load");
         t.rawset("paused", paused != null);
@@ -349,6 +562,7 @@ final class PartyHaul {
     void close() {
         stop();
         jobs.remove(npc);
+        npc.getModData().rawset(SAVE,null);
         if (npc.isAlive()) {
             String key = result == null ? "cancelled" : result;
             npc.Say(NPCTranslation.text("IGUI_Haul_"+key,key) + " " + delivered + "/" + total

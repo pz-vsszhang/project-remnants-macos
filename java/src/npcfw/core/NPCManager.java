@@ -1814,7 +1814,7 @@ public class NPCManager {
          }
 
          try {
-            var2.modDataData = var1.getModData() != null ? writeSnapshot(var1x -> var1.getModData().save(var1x)) : null;
+            var2.modDataData = snapshotModData(var1);
          } catch (Exception var6) {
             var2.modDataData = null;
             blockSave("ModData snapshot failed for " + var2.npcId + ": " + var6.getMessage());
@@ -2184,6 +2184,22 @@ public class NPCManager {
          } catch (Exception var3) {
          }
       }
+   }
+
+   private static byte[] snapshotModData(IsoNPC npc) throws IOException {
+      if (npc.getModData() == null) return null;
+      PartyHaul job = PartyHaul.jobs.get(npc);
+      if (job != null && job.started()) {
+         try {
+            npc.getModData().rawset(PartyHaul.SAVE,job.checkpoint());
+            return writeSnapshot(npc.getModData()::save);
+         } catch (IOException | RuntimeException ex) {
+            DebugLog.log("[NPCFW] Cannot save haul progress, retrying NPC snapshot without it: " + ex);
+         } finally {
+            npc.getModData().rawset(PartyHaul.SAVE,null);
+         }
+      }
+      return writeSnapshot(npc.getModData()::save);
    }
 
    private static byte[] writeSnapshot(NPCManager.BufferWriter var0) throws IOException {
