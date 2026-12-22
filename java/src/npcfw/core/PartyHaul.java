@@ -325,7 +325,9 @@ final class PartyHaul {
 
     private void stop() {
         if (dragging) {
+            if (npc.isDraggingCorpse()) draggedInventory = SafehouseHaulerJob.partyBodyInventory(npc);
             SafehouseHaulerJob.stopPartyBody(npc);
+            deadline = System.currentTimeMillis() + 5000;
             dragging = false;
         }
         if (action != null) {
@@ -447,7 +449,12 @@ final class PartyHaul {
                 IsoDeadBody body = bodies.getFirst();
                 if (!dragging) {
                     // Releasing a drag may replace the world body. Only its original inventory can identify it.
-                    if (draggedInventory != null && draggedInventory.getParent() instanceof IsoDeadBody) {
+                    if (draggedInventory != null) {
+                        if (!(draggedInventory.getParent() instanceof IsoDeadBody)
+                                || !SafehouseHaulerJob.isHaulableCorpse((IsoDeadBody)draggedInventory.getParent())) {
+                            if (System.currentTimeMillis() > deadline) pause("changed");
+                            return;
+                        }
                         body = (IsoDeadBody)draggedInventory.getParent();
                         bodies.removeFirst();
                         bodies.addFirst(body);
@@ -466,7 +473,7 @@ final class PartyHaul {
                 }
                 String state = SafehouseHaulerJob.haulBody(npc,body,floor,delta);
                 dragging = "running".equals(state);
-                if (dragging && npc.isDraggingCorpse() && draggedInventory == null) draggedInventory = body.getContainer();
+                if (dragging && npc.isDraggingCorpse() && draggedInventory == null) draggedInventory = SafehouseHaulerJob.partyBodyInventory(npc);
                 if ("done".equals(state)) { draggedInventory = null; bodies.removeFirst(); delivered++; trips++; }
                 else if (!dragging) pause(state);
                 return;

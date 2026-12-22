@@ -496,6 +496,11 @@ public final class SafehouseHaulerJob {
       return "running";
    }
 
+   public static ItemContainer partyBodyInventory(IsoNPC npc) {
+      CorpsePlan plan = currentCorpsePlan(npc);
+      return plan != null && plan.party ? plan.inventory : null;
+   }
+
    public static void stopPartyBody(IsoNPC npc) {
       CorpsePlan plan = currentCorpsePlan(npc);
       if (plan != null && plan.party) cancelCorpsePlan(npc,true);
