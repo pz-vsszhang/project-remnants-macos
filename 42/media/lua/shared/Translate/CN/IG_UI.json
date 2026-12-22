@@ -3252,5 +3252,13 @@
     "IGUI_Haul_trunk": "后备箱",
     "IGUI_Haul_closed": "请先打开后备箱。",
     "IGUI_Haul_moved": "载具已移动，请重新选择。",
-    "IGUI_Haul_combat": "战斗中，稍后继续搬运"
+    "IGUI_Haul_combat": "战斗中，稍后继续搬运",
+    "IGUI_Haul_saved": "已保存，选择继续搬运后核对货物",
+    "IGUI_Haul_progress": "查看搬运进度",
+    "IGUI_Haul_delivered": "送达",
+    "IGUI_Haul_trips": "趟数",
+    "IGUI_Haul_skipped": "跳过",
+    "IGUI_Haul_truck": "后备箱",
+    "IGUI_Haul_bag": "地面背包",
+    "IGUI_Haul_fixed": "容器"
 }

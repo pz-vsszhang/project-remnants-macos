@@ -5,7 +5,7 @@ require "ISUI/ISButton"
 NPCFW_Haul = {}
 local selection = NPCFW_SafehouseSelection
 local groups = {"weapon","ammo","food","drink","medical","clothing","tool","material","other","body"}
-local session
+local session, progress
 local function msg(key) return getText("IGUI_Haul_" .. key) end
 local function call(s, op, data)
     return npcfwPartyHaul(s.npc, op, data or {})
@@ -23,8 +23,48 @@ local function pick(s, step)
 end
 
 local function describe(e)
-    return (e.label or msg("floor")) .. " (" .. e.x1 .. "," .. e.y1 .. "," .. e.z .. ") "
+    return (e.label or (e.type and getTextOrNull("IGUI_ContainerTitle_" .. e.type)) or e.type or msg(e.kind or "floor")) .. " (" .. e.x1 .. "," .. e.y1 .. "," .. e.z .. ") "
         .. (e.x2-e.x1+1) .. "x" .. (e.y2-e.y1+1)
+end
+
+local function summary(info)
+    return msg("delivered") .. " " .. info.delivered .. "/" .. info.total
+        .. "    " .. msg("cargo") .. " " .. info.cargo .. "    " .. msg("trips") .. " " .. info.trips
+        .. "    " .. msg("skipped") .. " " .. info.skipped
+end
+
+local function closeProgress()
+    if progress then progress:removeFromUIManager(); progress = nil end
+end
+
+local function showProgress(s)
+    closeProgress()
+    local row = getTextManager():getFontHeight(UIFont.Small)+8
+    local panel = ISPanel:new(32,math.floor(getCore():getScreenHeight()/3),510,row*5+16)
+    panel:initialise()
+    panel.moveWithMouse = true
+    local close = ISButton:new(472,5,30,row,"X",panel,closeProgress)
+    close:initialise()
+    panel:addChild(close)
+    local info, nextUpdate = nil, 0
+    panel.render = function(self)
+        -- The game clears cached Lua tables before the final UI render on exit.
+        if not getSpecificPlayer(0) or (info and not info.state) then return end
+        local now = getTimestampMs()
+        if now >= nextUpdate then
+            nextUpdate = now + 300
+            info = call(s,"status")
+            if type(info) ~= "table" or not info.state or info.total == 0 then closeProgress(); return end
+        end
+        self:drawText(msg("title") .. " - " .. tostring(s.npc:getDisplayName() or ""),12,6,1,1,1,1,UIFont.Small)
+        self:drawText(msg(info.state),12,row+6,1,0.85,0.5,1,UIFont.Small)
+        self:drawText(summary(info),12,2*row+6,1,1,1,1,UIFont.Small)
+        self:drawText(describe(info.source),12,3*row+6,0.5,1,0.6,1,UIFont.Small)
+        self:drawText("-> " .. describe(info.dest),12,4*row+6,0.6,0.8,1,1,UIFont.Small)
+    end
+    progress = panel
+    panel:addToUIManager()
+    panel:bringToTop()
 end
 
 local function preview(s, info)
@@ -64,7 +104,7 @@ local function preview(s, info)
     panel.render = function(self)
         self:drawText(msg("title"),16,4,1,1,1,1,UIFont.Medium)
         self:drawText(describe(s.source),16,row,0.5,1,0.6,1,UIFont.Small)
-        self:drawText("→ " .. describe(s.dest),16,row*2,0.6,0.8,1,1,UIFont.Small)
+        self:drawText("-> " .. describe(s.dest),16,row*2,0.6,0.8,1,1,UIFont.Small)
         local _, count, weight = selected()
         self:drawText(msg("summary") .. " " .. count .. " / " .. string.format("%.2f",weight),
             16,height-row*3,1,1,1,1,UIFont.Small)
@@ -83,6 +123,7 @@ local function preview(s, info)
         if reply ~= "accepted" then s.player:Say(msg(reply)); return end
         s.draft = false
         clear(s)
+        showProgress(s)
     end
     button(16,"begin",function() begin(false) end)
     for _,member in ipairs(snapshot.members) do
@@ -136,22 +177,26 @@ end
 function NPCFW_Haul.menu(context,player,npc)
     if not npcfwPartyHaul or not npcfwIsActivePartyMember(npc) then return end
     local s = {player=player,npc=npc}
-    if npcfwGetPartyCommand(npc) ~= "haul" then
+    local info = call(s,"status")
+    if info == "changed" then
+        context:addOption(msg("changed"),s,nil).notAvailable = true
+        context:addOption(msg("cancel"),s,function(t) call(t,"cancel") end)
+        return
+    end
+    if type(info) ~= "table" or info.total == 0 then
         context:addOption(msg("title"),s,start,false)
         return
     end
-    local info = call(s,"status")
-    if type(info) ~= "table" then return end
-    local label = msg(info.state) .. "  " .. info.delivered .. "/" .. info.total
-        .. "  " .. msg("cargo") .. " " .. info.cargo
-    context:addOption(label,s,nil).notAvailable = true
+    context:addOption(msg("progress") .. " - " .. info.delivered .. "/" .. info.total,s,showProgress)
+    if info.paused then context:addOption(msg(info.state),s,nil).notAvailable = true end
     local function control(t,op)
         local reply = call(t,op)
-        if reply == "invalid" then t.player:Say(msg(reply)) end
+        if reply == "accepted" then showProgress(t)
+        elseif reply ~= "paused" then t.player:Say(msg(reply)) end
     end
     local op = info.paused and "resume" or "pause"
     context:addOption(msg(op),s,control,op)
-    context:addOption(msg("change"),s,start,true)
+    if info.state ~= "saved" then context:addOption(msg("change"),s,start,true) end
     context:addOption(msg("cancel"),s,control,"cancel")
 end
 
@@ -166,7 +211,7 @@ function NPCFW_Haul.containers(context,player,sq)
         if not box then return end
         local e = selection.normalizeBounds(sq:getX(),sq:getY(),sq:getX(),sq:getY(),sq:getZ())
         e.box, e.label = box, label
-        context:addOption(msg(s.step.."Box") .. " · " .. label,s,choose,e)
+        context:addOption(msg(s.step.."Box") .. " - " .. label,s,choose,e)
     end
     local car = sq:getVehicleContainer()
     local trunk = car and car:getPartById("TruckBed")
@@ -177,7 +222,7 @@ function NPCFW_Haul.containers(context,player,sq)
         if not instanceof(o,"IsoDeadBody") and not instanceof(o,"IsoWorldInventoryObject") then
             for j=0,o:getContainerCount()-1 do
                 local box = o:getContainerByIndex(j)
-                if box then add(box,box:getType() .. " #" .. (i+1) .. "." .. (j+1)) end
+                if box then add(box,(getTextOrNull("IGUI_ContainerTitle_" .. box:getType()) or box:getType()) .. " #" .. (i+1) .. "." .. (j+1)) end
             end
         end
     end
@@ -223,4 +268,10 @@ Events.OnRenderTick.Add(function()
     local area = selection.normalizeBounds(a.x,a.y,tile.x,tile.y,a.z)
     selection.highlightArea(n,area,a.z,(s.source or s.change) and blue or green)
     if s.anchor and not selection.isLeftButtonDown() then choose(s,area) end
+end)
+
+Events.OnMainMenuEnter.Add(function()
+    closeProgress()
+    if session and session.panel then session.panel:removeFromUIManager() end
+    session = nil
 end)

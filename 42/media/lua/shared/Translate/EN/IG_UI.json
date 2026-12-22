@@ -3252,5 +3252,13 @@
     "IGUI_Haul_trunk": "Trunk",
     "IGUI_Haul_closed": "Open the trunk first.",
     "IGUI_Haul_moved": "Vehicle moved. Select again.",
-    "IGUI_Haul_combat": "In combat, will resume hauling"
+    "IGUI_Haul_combat": "In combat, will resume hauling",
+    "IGUI_Haul_saved": "Saved. Resume to verify cargo.",
+    "IGUI_Haul_progress": "View haul progress",
+    "IGUI_Haul_delivered": "Delivered",
+    "IGUI_Haul_trips": "Trips",
+    "IGUI_Haul_skipped": "Skipped",
+    "IGUI_Haul_truck": "Trunk",
+    "IGUI_Haul_bag": "Ground bag",
+    "IGUI_Haul_fixed": "Container"
 }
